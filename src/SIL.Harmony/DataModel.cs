@@ -74,7 +74,9 @@ public class DataModel : ISyncable, IAsyncDisposable
         await using var transaction = await repo.BeginTransactionAsync();
         var updatedCommits = await repo.AddCommits(commits);
         await UpdateSnapshots(repo, updatedCommits);
-        await ValidateCommits(repo);
+        // Consistent with Add: local writes validate only when configured to; the sync path
+        // (AddRangeFromSync) always validates.
+        if (AlwaysValidate) await ValidateCommits(repo);
         await transaction.CommitAsync();
     }
 

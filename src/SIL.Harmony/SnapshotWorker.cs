@@ -164,9 +164,33 @@ internal class SnapshotWorker
         return snapshot;
     }
 
-    internal IAsyncEnumerable<ObjectSnapshot> GetSnapshotsReferencing(Guid entityId, bool includeDeleted = false)
+    internal async IAsyncEnumerable<ObjectSnapshot> GetSnapshotsReferencing(Guid entityId, bool includeDeleted = false)
     {
-        return GetSnapshotsWhere(s => (includeDeleted || !s.EntityIsDeleted) && s.References.Contains(entityId));
+        // Same shape as GetSnapshotsWhere, but the db part uses the dedicated referencing query,
+        // which filters by References before the latest-per-entity check instead of after it.
+        var predicate = (ObjectSnapshot s) => (includeDeleted || !s.EntityIsDeleted) && s.References.Contains(entityId);
+
+        // foreaches ordered by most to least up-to-date, so we don't return snapshots that are out of date
+        foreach (var snapshot in _pendingSnapshots.Values
+            .Where(predicate))
+        {
+            yield return snapshot;
+        }
+
+        foreach (var snapshot in _rootSnapshots.Values
+            .Where(predicate)
+            .Where(s => !_pendingSnapshots.ContainsKey(s.EntityId)))
+        {
+            yield return snapshot;
+        }
+
+        await foreach (var snapshot in _crdtRepository.CurrentSnapshotsReferencing(entityId, includeDeleted)
+            .AsAsyncEnumerable())
+        {
+            if (_pendingSnapshots.ContainsKey(snapshot.EntityId) || _rootSnapshots.ContainsKey(snapshot.EntityId))
+                continue;
+            yield return snapshot;
+        }
     }
 
     internal async IAsyncEnumerable<ObjectSnapshot> GetSnapshotsWhere(Expression<Func<ObjectSnapshot, bool>> predicateExpression)

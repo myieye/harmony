@@ -52,6 +52,9 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
     private readonly IOptions<CrdtConfig> _crdtConfig;
     private readonly ILogger<CrdtRepository> _logger;
 
+    private readonly ICrdtDbContext _unscopedDbContext;
+    private readonly Commit? _ignoreChangesAfter;
+
     public CrdtRepository(ICrdtDbContext dbContext, IOptions<CrdtConfig> crdtConfig,
         ILogger<CrdtRepository> logger,
         Commit? ignoreChangesAfter = null)
@@ -59,6 +62,8 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
         _crdtConfig = crdtConfig;
         _dbContext = ignoreChangesAfter is not null ? new ScopedDbContext(dbContext, ignoreChangesAfter) : dbContext;
         _logger = logger;
+        _unscopedDbContext = dbContext;
+        _ignoreChangesAfter = ignoreChangesAfter;
         //we can't use the scoped db context is it prevents access to the DbSet for the Snapshots,
         //but since we're using a custom query, we can use it directly and apply the scoped filters manually
         _currentSnapshotsQueryable = MakeCurrentSnapshotsQuery(dbContext, ignoreChangesAfter);
@@ -189,6 +194,37 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
     public IQueryable<ObjectSnapshot> CurrentSnapshots()
     {
         return _currentSnapshotsQueryable;
+    }
+
+    /// <summary>
+    /// Current snapshots whose References contain <paramref name="entityId"/>. Equivalent to
+    /// CurrentSnapshots().Where(s => s.References.Contains(entityId)), but orders of magnitude
+    /// faster on large projects: composing a Where onto the CurrentSnapshots CTE makes SQLite
+    /// window-sort every snapshot row before filtering, while here the (cheap, selective)
+    /// References filter runs first and the latest-per-entity check only runs for the few
+    /// matching rows. The cycle check in consumers runs this once per reference-graph hop,
+    /// which is what makes complex-form-heavy syncs slow.
+    /// </summary>
+    public IQueryable<ObjectSnapshot> CurrentSnapshotsReferencing(Guid entityId, bool includeDeleted = false)
+    {
+        var ignoreAfterDate = _ignoreChangesAfter?.HybridDateTime.DateTime.UtcDateTime;
+        var ignoreAfterCounter = _ignoreChangesAfter?.HybridDateTime.Counter;
+        var ignoreAfterCommitId = _ignoreChangesAfter?.Id;
+        return _unscopedDbContext.Set<ObjectSnapshot>().FromSql(
+            $"""
+             SELECT * FROM "Snapshots" AS "s"
+             WHERE EXISTS (SELECT 1 FROM json_each("s"."References") WHERE "json_each"."value" = {entityId})
+               AND ({includeDeleted} OR NOT "s"."EntityIsDeleted")
+               AND "s"."Id" = (SELECT "s2"."Id"
+                    FROM "Snapshots" AS "s2"
+                             INNER JOIN "Commits" AS "c" ON "s2"."CommitId" = "c"."Id"
+                    WHERE "s2"."EntityId" = "s"."EntityId"
+                      AND ({ignoreAfterDate} IS NULL
+                       OR ("c"."DateTime" < {ignoreAfterDate} OR ("c"."DateTime" = {ignoreAfterDate} AND "c"."Counter" < {ignoreAfterCounter}) OR
+                           ("c"."DateTime" = {ignoreAfterDate} AND "c"."Counter" = {ignoreAfterCounter} AND "c"."Id" < {ignoreAfterCommitId}) OR "c"."Id" = {ignoreAfterCommitId}))
+                    ORDER BY "c"."DateTime" DESC, "c"."Counter" DESC, "c"."Id" DESC
+                    LIMIT 1)
+             """).AsNoTracking();
     }
 
     public IAsyncEnumerable<SimpleSnapshot> CurrenSimpleSnapshots(bool includeDeleted = false)
