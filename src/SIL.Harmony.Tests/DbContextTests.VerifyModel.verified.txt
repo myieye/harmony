@@ -51,6 +51,30 @@
       Relational:TableName: ChangeEntities
       Relational:ViewName: 
       Relational:ViewSchema: 
+  EntityType: EntityTouch
+    Properties: 
+      EntityId (Guid) Required PK AfterSave:Throw
+      CommitId (Guid) Required PK FK Index AfterSave:Throw
+      ChangeIndex (int) Required PK AfterSave:Throw
+      EntityIsDeleted (bool) Required
+      References (Guid[]) Required Element type: Guid Required
+        Annotations: 
+          ElementType: Element type: Guid Required
+    Navigations: 
+      Commit (Commit) Required ToPrincipal Commit
+    Keys: 
+      EntityId, CommitId, ChangeIndex PK
+    Foreign keys: 
+      EntityTouch {'CommitId'} -> Commit {'Id'} Required Cascade ToPrincipal: Commit
+    Indexes: 
+      CommitId
+    Annotations: 
+      Relational:FunctionName: 
+      Relational:Schema: 
+      Relational:SqlQuery: 
+      Relational:TableName: EntityTouches
+      Relational:ViewName: 
+      Relational:ViewSchema: 
   EntityType: ObjectSnapshot
     Properties: 
       Id (Guid) Required PK AfterSave:Throw ValueGenerated.OnAdd
