@@ -378,15 +378,13 @@ public class DataModel : ISyncable, IAsyncDisposable
 
     private async Task<ObjectSnapshot?> GetSnapshotAtCommit(Commit commit, Guid entityId, CrdtRepository repo)
     {
-        //fast path: every entity is complete at a checkpoint, so if the entity's newest snapshot as of the next checkpoint
-        //is already at or before this commit, nothing touched it in between and that snapshot is its state here, no replay.
-        var nextCheckpoint = await repo.FindCheckpointAtOrAfter(commit);
-        if (nextCheckpoint is not null)
+        //fast path: nothing after the entity's last touch can have changed it, so if that touch's snapshot survived
+        //pruning it is the state here, no replay. A database that predates the ledger has no touches and always replays.
+        var lastTouch = await repo.FindLastTouchAtOrBefore(entityId, commit);
+        if (lastTouch is not null)
         {
-            var newestByNextCheckpoint = await repo.SnapshotViewAsOf(nextCheckpoint).GetAsync(entityId);
-            //no snapshot by the next checkpoint means the entity does not exist at the commit either (roots are never pruned)
-            if (newestByNextCheckpoint is null) return null;
-            if (newestByNextCheckpoint.Commit.CompareKey.CompareTo(commit.CompareKey) <= 0) return newestByNextCheckpoint;
+            var snapshot = await repo.FindSnapshot(entityId, lastTouch.CommitId);
+            if (snapshot is not null) return snapshot;
         }
 
         //we don't have a persisted snapshot in the correct state, so rebuild it

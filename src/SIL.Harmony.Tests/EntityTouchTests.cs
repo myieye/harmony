@@ -90,6 +90,48 @@ public class EntityTouchTests : DataModelTestBase
     }
 
     [Fact]
+    public async Task GetBeforeCommitUsesTheSnapshotAtThePreviousTouch()
+    {
+        var wordId = Guid.NewGuid();
+        await WriteNextChange(new NewWordChange(wordId, "word"));
+        await WriteNextChange(new SetWordNoteChange(wordId, "first"));
+        var second = await WriteNextChange(new SetWordNoteChange(wordId, "second"));
+        for (var i = 0; i < 20; i++) await WriteNextChange(new NewWordChange(Guid.NewGuid(), $"other {i}"));
+
+        var before = await DataModel.GetBeforeCommit<Word>(second.Id, wordId);
+        var at = await DataModel.GetAtCommit<Word>(second.Id, wordId);
+
+        before!.Note.Should().Be("first");
+        at.Note.Should().Be("second");
+    }
+
+    [Fact]
+    public async Task GetAtCommitReplaysWhenTheTouchSnapshotWasPruned()
+    {
+        var wordId = Guid.NewGuid();
+        var created = await WriteNextChange(new NewWordChange(wordId, "word"), add: false);
+        var middle = await WriteNextChange(new SetWordNoteChange(wordId, "middle"), add: false);
+        var last = await WriteNextChange(new SetWordNoteChange(wordId, "last"), add: false);
+        await AddCommitsViaSync([created, middle, last]);
+        (await DbContext.Snapshots.AnyAsync(s => s.CommitId == middle.Id, TestContext.Current.CancellationToken))
+            .Should().BeFalse("the batch keeps only the snapshots the checkpoint policy needs");
+
+        var word = await DataModel.GetAtCommit<Word>(middle.Id, wordId);
+
+        word.Note.Should().Be("middle");
+    }
+
+    [Fact]
+    public async Task GetBeforeCommitIsNullForAnEntityNotYetCreated()
+    {
+        var wordId = Guid.NewGuid();
+        await WriteNextChange(new NewWordChange(Guid.NewGuid(), "other"));
+        var created = await WriteNextChange(new NewWordChange(wordId, "word"));
+
+        (await DataModel.GetBeforeCommit<Word>(created.Id, wordId)).Should().BeNull();
+    }
+
+    [Fact]
     public async Task RegenerateSnapshotsRebuildsTheSameLedger()
     {
         var wordId = Guid.NewGuid();

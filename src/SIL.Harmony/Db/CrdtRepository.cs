@@ -173,12 +173,21 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
             .FirstOrDefaultAsync());
     }
 
-    public async Task<Checkpoint?> FindCheckpointAtOrAfter(Commit commit)
+    public async Task<EntityTouch?> FindLastTouchAtOrBefore(Guid entityId, Commit commit)
     {
-        return Checkpoint.From(await Checkpoints
-            .WhereAfter(commit, inclusive: true)
-            .DefaultOrder()
-            .FirstOrDefaultAsync());
+        return await EntityTouches
+            .Where(t => t.EntityId == entityId)
+            .WhereAtOrBefore(commit)
+            .Include(t => t.Commit)
+            .DefaultOrderDescending()
+            .FirstOrDefaultAsync();
+    }
+
+    public async Task<ObjectSnapshot?> FindSnapshot(Guid entityId, Guid commitId)
+    {
+        return await Snapshots
+            .Include(s => s.Commit)
+            .SingleOrDefaultAsync(s => s.EntityId == entityId && s.CommitId == commitId);
     }
 
     /// <param name="checkpoint">null is the state before the first commit, i.e. no snapshots at all</param>
