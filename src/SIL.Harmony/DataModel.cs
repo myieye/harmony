@@ -262,6 +262,18 @@ public class DataModel : ISyncable, IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// Every touch of the entity, oldest first, including cascades from deletes of entities it referenced.
+    /// </summary>
+    public async IAsyncEnumerable<EntityHistoryEntry> GetEntityHistory(Guid entityId)
+    {
+        await using var repo = await _crdtRepositoryFactory.CreateRepository();
+        await foreach (var entry in repo.GetEntityHistory(entityId))
+        {
+            yield return entry;
+        }
+    }
+
     public async Task<T?> GetLatest<T>(Guid objectId) where T : class
     {
         return await _crdtRepositoryFactory.Execute(repo => repo.GetCurrent<T>(objectId));

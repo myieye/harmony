@@ -64,6 +64,32 @@ public class EntityTouchTests : DataModelTestBase
     }
 
     [Fact]
+    public async Task EntityHistoryListsEveryTouchInOrderIncludingCascades()
+    {
+        var wordId = Guid.NewGuid();
+        var definitionId = Guid.NewGuid();
+        var created = await WriteNextChange(new NewWordChange(wordId, "word"));
+        var defined = await WriteNextChange(new NewDefinitionChange(definitionId) { Text = "def", PartOfSpeech = "noun", Order = 1, WordId = wordId });
+        var noted = await WriteNextChange(new SetWordNoteChange(wordId, "note"));
+        var deleted = await WriteNextChange(new DeleteChange<Word>(wordId));
+        var backdated = await WriteChangeBefore(noted, new SetWordNoteChange(wordId, "earlier note"));
+
+        var wordHistory = await DataModel.GetEntityHistory(wordId).ToArrayAsync();
+        wordHistory.Select(h => (h.Commit.Id, h.IsCascade, h.Touch.EntityIsDeleted)).Should().Equal([
+            (created.Id, false, false),
+            (backdated.Id, false, false),
+            (noted.Id, false, false),
+            (deleted.Id, false, true),
+        ]);
+
+        var definitionHistory = await DataModel.GetEntityHistory(definitionId).ToArrayAsync();
+        definitionHistory.Select(h => (h.Commit.Id, h.Change.EntityId, h.IsCascade, h.Touch.EntityIsDeleted)).Should().Equal([
+            (defined.Id, definitionId, false, false),
+            (deleted.Id, wordId, true, true),
+        ]);
+    }
+
+    [Fact]
     public async Task RegenerateSnapshotsRebuildsTheSameLedger()
     {
         var wordId = Guid.NewGuid();

@@ -254,6 +254,23 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
         return snapshots;
     }
 
+    public IAsyncEnumerable<EntityHistoryEntry> GetEntityHistory(Guid entityId)
+    {
+        return EntityTouches
+            .Where(t => t.EntityId == entityId)
+            .Include(t => t.Commit)
+            .Join(_dbContext.Set<ChangeEntity<IChange>>(),
+                t => new { t.CommitId, Index = t.ChangeIndex },
+                c => new { c.CommitId, c.Index },
+                (touch, change) => new { touch, change })
+            .OrderBy(x => x.touch.Commit.HybridDateTime.DateTime)
+            .ThenBy(x => x.touch.Commit.HybridDateTime.Counter)
+            .ThenBy(x => x.touch.Commit.Id)
+            .ThenBy(x => x.touch.ChangeIndex)
+            .AsAsyncEnumerable()
+            .Select(x => new EntityHistoryEntry(x.touch, x.change));
+    }
+
     public async Task<Commit?> FindCommitByHash(string hash)
     {
         return await Commits.SingleOrDefaultAsync(c => c.Hash == hash);
