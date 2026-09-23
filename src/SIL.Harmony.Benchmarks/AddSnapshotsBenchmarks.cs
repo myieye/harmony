@@ -45,6 +45,8 @@ public class AddSnapshotsBenchmarks
     private ObjectSnapshot[] _snapshotsToAdd = null!;
     private CheckpointFlag[] _checkpointFlags = null!;
 
+    private IReadOnlyCollection<EntityTouch> _touches = [];
+
     [Params(1000, 10_000)]
     public int ChangeCount { get; set; }
 
@@ -127,15 +129,16 @@ public class AddSnapshotsBenchmarks
         baseline.PreloadAsync(entityIds).GetAwaiter().GetResult();
 
         var worker = new SnapshotWorker(measuredCommits, baseline, _local.CrdtConfig);
-        var (snapshots, checkpointFlags) = worker.ComputeSnapshotsAndCheckpoints().GetAwaiter().GetResult();
+        var (snapshots, checkpointFlags, touches) = worker.ComputeSnapshotsAndCheckpoints().GetAwaiter().GetResult();
         _snapshotsToAdd = snapshots.ToArray();
         _checkpointFlags = checkpointFlags;
+        _touches = touches;
     }
 
     [Benchmark]
     public void AddSnapshots()
     {
-        _repository.AddSnapshots(_snapshotsToAdd, _checkpointFlags).Wait();
+        _repository.AddSnapshots(_snapshotsToAdd, _checkpointFlags, _touches).Wait();
     }
 
     [IterationCleanup]

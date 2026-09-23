@@ -9,6 +9,7 @@ public interface ICrdtDbContext : IDisposable, IAsyncDisposable
 {
     IQueryable<Commit> Commits => Set<Commit>();
     IQueryable<ObjectSnapshot> Snapshots => Set<ObjectSnapshot>();
+    IQueryable<EntityTouch> EntityTouches => Set<EntityTouch>();
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
     ValueTask<object?> FindAsync(Type entityType, params object?[]? keyValues);
     DbSet<TEntity> Set<TEntity>() where TEntity : class;

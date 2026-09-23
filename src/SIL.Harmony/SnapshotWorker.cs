@@ -23,6 +23,7 @@ internal class SnapshotWorker : ISnapshotView
     private readonly Dictionary<Guid, LatestSnapshot> _latestSnapshots = [];
     /// <summary>superseded snapshots we want to persist/retain: roots, and ones required by the checkpoint policy</summary>
     private readonly List<ObjectSnapshot> _retainedIntermediateSnapshots = [];
+    private readonly Dictionary<(Guid EntityId, Guid CommitId, int ChangeIndex), EntityTouch> _touches = [];
 
     /// <param name="baseline">the snapshots the commits are applied on top of</param>
     internal SnapshotWorker(SortedSet<Commit> commits, ISnapshotView baseline, HarmonyConfig crdtConfig)
@@ -48,14 +49,14 @@ internal class SnapshotWorker : ISnapshotView
     }
 
     /// <summary>
-    /// The snapshots to persist, and which of the batch commits a later replay can resume from.
-    /// Persisting both is the caller's job.
+    /// The snapshots to persist, which of the batch commits a later replay can resume from, and the ledger rows
+    /// for every entity touch. Persisting them is the caller's job.
     /// </summary>
-    internal async Task<(IReadOnlyList<ObjectSnapshot> Snapshots, CheckpointFlag[] CheckpointFlags)> ComputeSnapshotsAndCheckpoints()
+    internal async Task<(IReadOnlyList<ObjectSnapshot> Snapshots, CheckpointFlag[] CheckpointFlags, IReadOnlyCollection<EntityTouch> Touches)> ComputeSnapshotsAndCheckpoints()
     {
         await ApplyCommitChanges();
         IReadOnlyList<ObjectSnapshot> snapshots = [.. _retainedIntermediateSnapshots, .. _latestSnapshots.Values.Select(l => l.Snapshot)];
-        return (snapshots, _policy.CheckpointFlags(_batchCommits));
+        return (snapshots, _policy.CheckpointFlags(_batchCommits), _touches.Values);
     }
 
     private async ValueTask ApplyCommitChanges()
@@ -67,7 +68,7 @@ internal class SnapshotWorker : ISnapshotView
             {
                 IObjectBase entity;
                 var prevSnapshot = await GetAsync(commitChange.EntityId);
-                var changeContext = new ChangeContext(commit, commitIndex, this, _crdtConfig);
+                var changeContext = new ChangeContext(commit, commitIndex, commitChange.Index, this, _crdtConfig);
 
                 if (prevSnapshot is null)
                 {
@@ -148,6 +149,7 @@ internal class SnapshotWorker : ISnapshotView
         await _crdtConfig.BeforeSaveObject.Invoke(entity.DbObject, newSnapshot);
 
         AddSnapshot(newSnapshot, context.BatchCommitIndex);
+        _touches[(entity.Id, context.Commit.Id, context.ChangeIndex)] = new EntityTouch(newSnapshot, context.ChangeIndex);
     }
 
     private void AddSnapshot(ObjectSnapshot newSnapshot, int currCommitIndex)

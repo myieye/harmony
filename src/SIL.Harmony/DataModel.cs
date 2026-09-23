@@ -209,8 +209,8 @@ public class DataModel : ISyncable, IAsyncDisposable
 
         await PreloadTouched(baseline, commitsToApply);
         var worker = new SnapshotWorker(commitsToApply, baseline, _crdtConfig.Value);
-        var (newSnapshots, checkpoints) = await worker.ComputeSnapshotsAndCheckpoints();
-        await repo.AddSnapshots(newSnapshots, checkpoints);
+        var (newSnapshots, checkpoints, touches) = await worker.ComputeSnapshotsAndCheckpoints();
+        await repo.AddSnapshots(newSnapshots, checkpoints, touches);
     }
 
     private async Task ValidateCommits(CrdtRepository repo)

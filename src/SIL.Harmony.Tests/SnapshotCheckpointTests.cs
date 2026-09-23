@@ -146,11 +146,15 @@ public class SnapshotCheckpointTests() : DataModelTestBase(configure: UseTestMax
         var expected = await CurrentState(this);
         var staleSnapshotIds = await SnapshotIds();
         await ClearCheckpointFlags();
+        //a database from before the ledger has no touches either
+        await DbContext.Set<EntityTouch>().ExecuteDeleteAsync(TestContext.Current.CancellationToken);
 
         await WriteNoOpCommit();
 
         (await SnapshotIds()).Should().NotIntersectWith(staleSnapshotIds,
             "with nothing to resume from, every snapshot is rebuilt");
+        (await DbContext.Set<EntityTouch>().CountAsync(TestContext.Current.CancellationToken)).Should().BePositive(
+            "the same replay fills the ledger");
         (await CheckpointsIn(commits)).Should().Contain([commits[0], commits[^1]],
             "any write replays the unflagged history and flags it, rather than waiting for a late commit");
         var state = await CurrentState(this);

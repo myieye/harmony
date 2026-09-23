@@ -1,0 +1,82 @@
+using Microsoft.EntityFrameworkCore;
+using SIL.Harmony.Changes;
+using SIL.Harmony.Db;
+using SIL.Harmony.Sample.Changes;
+using SIL.Harmony.Sample.Models;
+
+namespace SIL.Harmony.Tests;
+
+public class EntityTouchTests : DataModelTestBase
+{
+    private Task<EntityTouch[]> Touches(Guid? commitId = null)
+    {
+        IQueryable<EntityTouch> query = DbContext.Set<EntityTouch>().AsNoTracking();
+        if (commitId is not null) query = query.Where(t => t.CommitId == commitId);
+        return query.OrderBy(t => t.ChangeIndex).ThenBy(t => t.EntityId).ToArrayAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task EachChangeRecordsATouchWithItsIndex()
+    {
+        var word1 = Guid.NewGuid();
+        var word2 = Guid.NewGuid();
+        var commit = await WriteNextChange([new NewWordChange(word1, "one"), new NewWordChange(word2, "two")]);
+
+        var touches = await Touches(commit.Id);
+        touches.Should().BeEquivalentTo([
+            new { EntityId = word1, ChangeIndex = 0, EntityIsDeleted = false, References = Array.Empty<Guid>() },
+            new { EntityId = word2, ChangeIndex = 1, EntityIsDeleted = false, References = Array.Empty<Guid>() },
+        ]);
+    }
+
+    [Fact]
+    public async Task CascadeTouchesCarryTheCausingChangeIndex()
+    {
+        var wordId = Guid.NewGuid();
+        var definitionId = Guid.NewGuid();
+        await WriteNextChange(new NewWordChange(wordId, "word"));
+        await WriteNextChange(new NewDefinitionChange(definitionId) { Text = "def", PartOfSpeech = "noun", Order = 1, WordId = wordId });
+
+        var commit = await WriteNextChange([new SetWordNoteChange(wordId, "note"), new DeleteChange<Word>(wordId)]);
+
+        var touches = await Touches(commit.Id);
+        touches.Select(t => (t.EntityId, t.ChangeIndex, t.EntityIsDeleted, t.References)).Should().BeEquivalentTo([
+            (wordId, 0, false, Array.Empty<Guid>()),
+            (wordId, 1, true, Array.Empty<Guid>()),
+            (definitionId, 1, true, new[] { wordId }),
+        ]);
+        // the cascade is only in the ledger: no change names the definition
+        commit.ChangeEntities.Should().NotContain(c => c.EntityId == definitionId);
+    }
+
+    [Fact]
+    public async Task BackdatedCommitTrimsAndReplaysWithoutDuplicates()
+    {
+        var wordId = Guid.NewGuid();
+        var first = await WriteNextChange(new NewWordChange(wordId, "first"));
+        var second = await WriteNextChange(new SetWordNoteChange(wordId, "second"));
+        var third = await WriteNextChange(new SetWordNoteChange(wordId, "third"));
+
+        var backdated = await WriteChangeBefore(second, new SetWordNoteChange(wordId, "backdated"));
+
+        var touches = await Touches();
+        touches.Select(t => t.CommitId).Should().BeEquivalentTo([first.Id, backdated.Id, second.Id, third.Id]);
+    }
+
+    [Fact]
+    public async Task RegenerateSnapshotsRebuildsTheSameLedger()
+    {
+        var wordId = Guid.NewGuid();
+        var definitionId = Guid.NewGuid();
+        await WriteNextChange(new NewWordChange(wordId, "word"));
+        await WriteNextChange(new NewDefinitionChange(definitionId) { Text = "def", PartOfSpeech = "noun", Order = 1, WordId = wordId });
+        await WriteNextChange(new DeleteChange<Word>(wordId));
+        var before = await Touches();
+        before.Should().HaveCount(4);
+
+        await DataModel.RegenerateSnapshots();
+
+        var after = await Touches();
+        after.Should().BeEquivalentTo(before, o => o.Excluding(t => t.Commit));
+    }
+}

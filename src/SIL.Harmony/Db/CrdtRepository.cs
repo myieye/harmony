@@ -120,6 +120,8 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
 
     private IQueryable<ObjectSnapshot> Snapshots => _dbContext.Snapshots.AsNoTracking();
 
+    private IQueryable<EntityTouch> EntityTouches => _dbContext.EntityTouches.AsNoTracking();
+
     /// <summary>tracking on purpose: rewritten hashes and checkpoint flags are persisted by mutating the commits it loaded</summary>
     private IQueryable<Commit> Commits => _dbContext.Commits;
 
@@ -196,6 +198,7 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
         //on Commits, so the direct form has to join every snapshot row to its commit
         var staleCommitIds = Commits.WhereAfter(commit).Select(c => c.Id);
         await Snapshots.Where(s => staleCommitIds.Contains(s.CommitId)).ExecuteDeleteAsync();
+        await EntityTouches.Where(t => staleCommitIds.Contains(t.CommitId)).ExecuteDeleteAsync();
     }
 
     public async Task DeleteSnapshotsAndProjectedTables()
@@ -213,6 +216,7 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
             }
         }
         await Snapshots.ExecuteDeleteAsync();
+        await EntityTouches.ExecuteDeleteAsync();
     }
 
     private static readonly MethodInfo deleteProjectedTableMethod = new Func<ICrdtDbContext, Task>(DeleteProjectedTable<object>).Method.GetGenericMethodDefinition();
@@ -328,9 +332,9 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
     }
 
     /// <summary>
-    /// Saves the snapshots and, with them, which commits a later replay can resume from.
+    /// Saves the snapshots and, with them, which commits a later replay can resume from and the ledger rows.
     /// </summary>
-    public Task AddSnapshots(IEnumerable<ObjectSnapshot> snapshots, IReadOnlyList<CheckpointFlag> checkpointFlags)
+    public Task AddSnapshots(IEnumerable<ObjectSnapshot> snapshots, IReadOnlyList<CheckpointFlag> checkpointFlags, IReadOnlyCollection<EntityTouch>? touches = null)
     {
         //the commits are tracked, so this rides along on the save below
         foreach (var (commit, isCheckpoint) in checkpointFlags)
@@ -342,6 +346,7 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
         return _fastProjection.AddSnapshotsRawAsync(
             _dbContext,
             snapshotList,
+            touches,
             notify ? NotifyProjectedChanges : null);
     }
 

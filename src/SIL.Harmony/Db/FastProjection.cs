@@ -29,6 +29,7 @@ internal class FastProjection
     public async Task AddSnapshotsRawAsync(
         ICrdtDbContext dbContext,
         IReadOnlyCollection<ObjectSnapshot> snapshots,
+        IReadOnlyCollection<EntityTouch>? touches = null,
         Func<IReadOnlyCollection<ObjectSnapshot>, ValueTask>? afterProjectedWrite = null)
     {
         // AddSnapshots is normally called inside a caller-managed transaction; reuse it so the raw
@@ -41,6 +42,7 @@ internal class FastProjection
         {
             // 1. persist the snapshot rows exactly as before
             dbContext.AddRange(snapshots);
+            if (touches is { Count: > 0 }) dbContext.AddRange(touches);
             await dbContext.SaveChangesAsync();
 
             if (_crdtConfig.EnableProjectedTables)

@@ -29,6 +29,25 @@ public static class DbSetExtensions
             .ThenByDescending(c => c.Commit.Id);
     }
 
+    public static IQueryable<EntityTouch> DefaultOrderDescending(this IQueryable<EntityTouch> queryable)
+    {
+        return queryable
+            .OrderByDescending(t => t.Commit.HybridDateTime.DateTime)
+            .ThenByDescending(t => t.Commit.HybridDateTime.Counter)
+            .ThenByDescending(t => t.Commit.Id)
+            .ThenByDescending(t => t.ChangeIndex);
+    }
+
+    public static IQueryable<EntityTouch> WhereAtOrBefore(this IQueryable<EntityTouch> queryable, Commit before)
+    {
+        return queryable.Where(t => t.Commit.HybridDateTime.DateTime < before.HybridDateTime.DateTime
+                                    || (t.Commit.HybridDateTime.DateTime == before.HybridDateTime.DateTime &&
+                                        t.Commit.HybridDateTime.Counter < before.HybridDateTime.Counter)
+                                    || (t.Commit.HybridDateTime.DateTime == before.HybridDateTime.DateTime &&
+                                        t.Commit.HybridDateTime.Counter == before.HybridDateTime.Counter && t.CommitId < before.Id)
+                                    || t.CommitId == before.Id);
+    }
+
     public static IQueryable<ObjectSnapshot> WhereAfter(this IQueryable<ObjectSnapshot> queryable, Commit after)
     {
         return queryable.Where(
