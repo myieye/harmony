@@ -47,7 +47,7 @@ internal class FastProjection
             {
                 var latest = LatestPerEntity(snapshots);
                 await ProjectAsync(dbContext, latest);
-                if (latest.Count > 0 && afterProjectedWrite is not null)
+                if (afterProjectedWrite is not null)
                 {
                     await afterProjectedWrite(latest.Values);
                 }
@@ -58,6 +58,26 @@ internal class FastProjection
         finally
         {
             if (ownTransaction is not null) await ownTransaction.DisposeAsync();
+        }
+    }
+
+    /// <summary>
+    /// Writes every live snapshot into projected tables the caller just emptied, a chunk at a time. Expects one snapshot
+    /// per entity and doesn't order rows, so the caller's transaction must defer foreign key checks.
+    /// </summary>
+    public async Task RefillAsync(ICrdtDbContext dbContext, IAsyncEnumerable<ObjectSnapshot> snapshots, int chunkSize = 1000)
+    {
+        EnsureSupportedProvider(dbContext.Database.ProviderName);
+        var connection = dbContext.Database.GetDbConnection();
+        var transaction = dbContext.Database.CurrentTransaction!.GetDbTransaction();
+        var sqlHelper = dbContext.Database.GetService<ISqlGenerationHelper>();
+        await foreach (var chunk in snapshots.Where(s => !s.EntityIsDeleted).Chunk(chunkSize))
+        {
+            foreach (var byType in chunk.GroupBy(s => s.Entity.DbObject.GetType()))
+            {
+                var info = GetTableInfo(dbContext, byType.Key, sqlHelper);
+                await UpsertPerQueryAsync(connection, transaction, info, byType.ToList());
+            }
         }
     }
 

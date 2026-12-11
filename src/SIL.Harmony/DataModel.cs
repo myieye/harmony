@@ -242,6 +242,22 @@ public class DataModel : ISyncable, IAsyncDisposable
     }
 
     /// <summary>
+    /// Rewrites the projected tables from each entity's current snapshot without replaying history, so it's much
+    /// cheaper than <see cref="RegenerateSnapshots"/>. For repairing projected rows that drifted from their snapshots,
+    /// or filling a projected column a migration added. Interceptors get one batch with
+    /// <see cref="ProjectedEntityBatch.IsFullRebuild"/> set. Does nothing when projected tables are off.
+    /// </summary>
+    public async Task RegenerateProjectedTables()
+    {
+        await using var repo = await _crdtRepositoryFactory.CreateRepository();
+        using var locked = await repo.Lock();
+        repo.ClearChangeTracker();
+        await using var transaction = await repo.BeginTransactionAsync();
+        await repo.RegenerateProjectedTables();
+        await transaction.CommitAsync();
+    }
+
+    /// <summary>
     /// Reclaims the space a mass delete left behind and refreshes the query planner statistics, SQLite only.
     /// Runs on its own after <see cref="RegenerateSnapshots"/> and after the first sync into an empty database;
     /// call it after any other bulk delete the application does. Expensive: it rewrites the whole file and
