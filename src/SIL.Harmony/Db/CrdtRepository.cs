@@ -239,7 +239,7 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
             .AsAsyncEnumerable();
         if (notified is not null) current = current.Select(s => { notified.Add(s); return s; });
         await _fastProjection.RefillAsync(_dbContext, current);
-        if (notified is not null) await NotifyProjectedChanges(notified, preBatchSnapshots: null, isFullRebuild: true);
+        if (notified is { Count: > 0 }) await NotifyProjectedChanges(notified, preBatchSnapshots: null);
     }
 
     /// <summary>
@@ -428,11 +428,9 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
     /// Saves the snapshots and, with them, which commits a later replay can resume from.
     /// </summary>
     /// <param name="preBatchSnapshots">becomes <see cref="ProjectedEntityChange.Previous"/>; null leaves it null</param>
-    /// <param name="isFullRebuild">the projected tables were just emptied, see <see cref="ProjectedEntityBatch.IsFullRebuild"/></param>
     public Task AddSnapshots(IEnumerable<ObjectSnapshot> snapshots,
         IReadOnlyList<CheckpointFlag> checkpointFlags,
-        IReadOnlyDictionary<Guid, ObjectSnapshot?>? preBatchSnapshots = null,
-        bool isFullRebuild = false)
+        IReadOnlyDictionary<Guid, ObjectSnapshot?>? preBatchSnapshots = null)
     {
         //the commits are tracked, so this rides along on the save below
         foreach (var (commit, isCheckpoint) in checkpointFlags)
@@ -444,7 +442,7 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
         return _fastProjection.AddSnapshotsRawAsync(
             _dbContext,
             snapshotList,
-            notify ? latest => NotifyProjectedChanges(latest, preBatchSnapshots, isFullRebuild) : null);
+            notify ? latest => NotifyProjectedChanges(latest, preBatchSnapshots) : null);
     }
 
     internal bool ShouldNotifyProjectedChanges()
@@ -457,10 +455,8 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
     }
 
     private async ValueTask NotifyProjectedChanges(IReadOnlyCollection<ObjectSnapshot> latest,
-        IReadOnlyDictionary<Guid, ObjectSnapshot?>? preBatchSnapshots, bool isFullRebuild)
+        IReadOnlyDictionary<Guid, ObjectSnapshot?>? preBatchSnapshots)
     {
-        //an empty full rebuild still tells interceptors the tables are now empty
-        if (latest.Count == 0 && !isFullRebuild) return;
         var changes = new List<ProjectedEntityChange>(latest.Count);
         foreach (var snapshot in latest)
         {
@@ -479,7 +475,7 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
             });
         }
 
-        var batch = new ProjectedEntityBatch { DbContext = _dbContext, Changes = changes, IsFullRebuild = isFullRebuild };
+        var batch = new ProjectedEntityBatch { DbContext = _dbContext, Changes = changes };
         foreach (var interceptor in _interceptors)
             await interceptor.OnProjectedEntitiesChanged(batch);
         await _crdtConfig.Value.OnProjectedEntitiesChanged(batch);

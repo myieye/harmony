@@ -132,8 +132,6 @@ public class RegenerateProjectedTablesTests() : DataModelTestBase(configure: ser
         var rebuilt = Interceptor.Batches[^1];
 
         rebuilt.Should().NotBeSameAs(regenerated);
-        rebuilt.IsFullRebuild.Should().BeTrue();
-        regenerated.IsFullRebuild.Should().BeTrue();
         rebuilt.Changes.Select(c => (c.EntityId, c.Kind, c.ClrType, c.Previous))
             .Should().BeEquivalentTo(regenerated.Changes.Select(c => (c.EntityId, c.Kind, c.ClrType, c.Previous)));
         rebuilt.Changes.Should().Contain(c => c.EntityId == _deletedWord && c.Kind == ProjectedChangeKind.Delete);
@@ -148,7 +146,6 @@ public class RegenerateProjectedTablesTests() : DataModelTestBase(configure: ser
         await DataModel.RegenerateProjectedTables();
 
         (await DumpProjectedTables()).Should().BeEmpty();
-        Interceptor.Batches.Should().ContainSingle().Which.Should().BeEquivalentTo(new { IsFullRebuild = true, Changes = Array.Empty<ProjectedEntityChange>() },
-            options => options.ExcludingMissingMembers());
+        Interceptor.Batches.Should().BeEmpty("a regenerate of a project without commits doesn't notify either");
     }
 }

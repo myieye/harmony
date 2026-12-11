@@ -244,8 +244,8 @@ public class DataModel : ISyncable, IAsyncDisposable
     /// <summary>
     /// Rewrites the projected tables from each entity's current snapshot without replaying history, so it's much
     /// cheaper than <see cref="RegenerateSnapshots"/>. For repairing projected rows that drifted from their snapshots,
-    /// or filling a projected column a migration added. Interceptors get one batch with
-    /// <see cref="ProjectedEntityBatch.IsFullRebuild"/> set. Does nothing when projected tables are off.
+    /// or filling a projected column a migration added. Interceptors get the same batch a regenerate sends.
+    /// Does nothing when projected tables are off.
     /// </summary>
     public async Task RegenerateProjectedTables()
     {
