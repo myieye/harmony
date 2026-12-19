@@ -51,6 +51,13 @@ public class DataModelTestBase : CommitTestBase, IAsyncLifetime
                 builder.UseSqlite(connection, true);
             }, performanceTest)
             .Replace(ServiceDescriptor.Singleton<IHybridDateTimeProvider>(MockTimeProvider));
+        if (performanceTest)
+        {
+            // The sample's antonym-text reaction looks up referrers on every edit of a word's text, one snapshot query
+            // per change, which swamps what a performance test of Harmony's own write path measures.
+            serviceCollection.Configure<HarmonyConfig>(config => config.Reactions.Clear());
+        }
+
         configure?.Invoke(serviceCollection);
         _services = serviceCollection.BuildServiceProvider();
         HarmonyConfig = _services.GetRequiredService<IOptions<HarmonyConfig>>().Value;

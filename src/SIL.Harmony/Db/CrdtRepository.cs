@@ -193,9 +193,24 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
         return new DbSnapshotView(_dbContext, null);
     }
 
-    public async Task DeleteSnapshotsAfter(Commit commit)
+    /// <returns>the entities that lost a snapshot, which <see cref="AddSnapshots"/> needs once the replay is done</returns>
+    public async Task<RolledBackEntities> DeleteSnapshotsAfter(Commit commit)
     {
-        await SnapshotsAfter(commit).ExecuteDeleteAsync();
+        var staleSnapshots = SnapshotsAfter(commit);
+        var rolledBack = RolledBackEntities.None;
+        if (_crdtConfig.Value.EnableProjectedTables)
+        {
+            var entityIds = await staleSnapshots.Select(s => s.EntityId).Distinct().ToListAsync();
+            if (entityIds.Count > 0)
+            {
+                //an entity whose root snapshot is going was created after the commit, so no snapshot of it will be left
+                var roots = await staleSnapshots.Where(s => s.IsRoot).Include(s => s.Commit).ToListAsync();
+                rolledBack = new RolledBackEntities(entityIds.ToHashSet(), roots.ToDictionary(s => s.EntityId));
+            }
+        }
+
+        await staleSnapshots.ExecuteDeleteAsync();
+        return rolledBack;
     }
 
     private IQueryable<ObjectSnapshot> SnapshotsAfter(Commit commit)
@@ -399,9 +414,13 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
     /// Saves the snapshots and, with them, which commits a later replay can resume from.
     /// </summary>
     /// <param name="preBatchSnapshots">becomes <see cref="ProjectedEntityChange.Previous"/>; null leaves it null</param>
-    public Task AddSnapshots(IEnumerable<ObjectSnapshot> snapshots,
+    /// <param name="rolledBack">
+    /// what <see cref="DeleteSnapshotsAfter"/> returned, when these snapshots come from the replay that followed it
+    /// </param>
+    public async Task AddSnapshots(IEnumerable<ObjectSnapshot> snapshots,
         IReadOnlyList<CheckpointFlag> checkpointFlags,
-        IReadOnlyDictionary<Guid, ObjectSnapshot?>? preBatchSnapshots = null)
+        IReadOnlyDictionary<Guid, ObjectSnapshot?>? preBatchSnapshots = null,
+        RolledBackEntities? rolledBack = null)
     {
         //the commits are tracked, so this rides along on the save below
         foreach (var (commit, isCheckpoint) in checkpointFlags)
@@ -410,10 +429,46 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
         }
         var snapshotList = snapshots as IReadOnlyCollection<ObjectSnapshot> ?? snapshots.ToArray();
         var notify = ShouldNotifyProjectedChanges();
-        return _fastProjection.AddSnapshotsRawAsync(
+        await _fastProjection.AddSnapshotsRawAsync(
             _dbContext,
             snapshotList,
-            notify ? latest => NotifyProjectedChanges(latest, preBatchSnapshots) : null);
+            notify ? writes => NotifyProjectedChanges(writes, preBatchSnapshots) : null,
+            await ProjectedRowsTheReplayLeftStale(rolledBack ?? RolledBackEntities.None, snapshotList));
+    }
+
+    /// <summary>
+    /// The rollback deleted snapshots without touching the projected tables, which is fine for an entity the replay
+    /// gives a new snapshot: projecting that overwrites its row. An entity the replay no longer changes gets none, e.g.
+    /// one a dynamic change edited before a late commit stopped it being emitted. Its row still shows the state that
+    /// was rolled back, so it is rewritten from the newest snapshot the entity has left, or removed when it has none.
+    /// </summary>
+    /// <remarks>call before the replayed snapshots are saved: the snapshot table then holds what survived the rollback</remarks>
+    private async Task<IReadOnlyCollection<ProjectedWrite>> ProjectedRowsTheReplayLeftStale(
+        RolledBackEntities rolledBack,
+        IReadOnlyCollection<ObjectSnapshot> replayedSnapshots)
+    {
+        if (rolledBack.EntityIds.Count == 0) return [];
+        var staleIds = rolledBack.EntityIds.ToHashSet();
+        staleIds.ExceptWith(replayedSnapshots.Select(s => s.EntityId));
+        if (staleIds.Count == 0) return [];
+
+        var survivors = CurrentSnapshotView();
+        await survivors.PreloadAsync(staleIds);
+        var writes = new List<ProjectedWrite>(staleIds.Count);
+        //ordered, so the batch an app is notified with is the same on every run
+        foreach (var entityId in staleIds.Order())
+        {
+            if (await survivors.GetAsync(entityId) is { } survivor)
+            {
+                writes.Add(new ProjectedWrite(survivor, IsDelete: survivor.EntityIsDeleted));
+            }
+            else if (rolledBack.RootSnapshots.TryGetValue(entityId, out var root))
+            {
+                writes.Add(new ProjectedWrite(root, IsDelete: true));
+            }
+        }
+
+        return writes;
     }
 
     internal bool ShouldNotifyProjectedChanges()
@@ -425,11 +480,11 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
             HarmonyConfig.DefaultOnProjectedEntitiesChanged);
     }
 
-    private async ValueTask NotifyProjectedChanges(IReadOnlyCollection<ObjectSnapshot> latest,
+    private async ValueTask NotifyProjectedChanges(IReadOnlyCollection<ProjectedWrite> writes,
         IReadOnlyDictionary<Guid, ObjectSnapshot?>? preBatchSnapshots)
     {
-        var changes = new List<ProjectedEntityChange>(latest.Count);
-        foreach (var snapshot in latest)
+        var changes = new List<ProjectedEntityChange>(writes.Count);
+        foreach (var (snapshot, isDelete) in writes)
         {
             var entity = snapshot.Entity.DbObject;
             changes.Add(new ProjectedEntityChange
@@ -437,7 +492,7 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
                 Entity = entity,
                 EntityId = snapshot.EntityId,
                 ClrType = entity.GetType(),
-                Kind = snapshot.EntityIsDeleted ? ProjectedChangeKind.Delete : ProjectedChangeKind.Upsert,
+                Kind = isDelete ? ProjectedChangeKind.Delete : ProjectedChangeKind.Upsert,
                 Snapshot = snapshot,
                 Previous = preBatchSnapshots?.GetValueOrDefault(snapshot.EntityId) is { EntityIsDeleted: false } previous
                     && previous.Entity.DbObject.GetType() == entity.GetType()

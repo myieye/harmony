@@ -17,6 +17,23 @@ namespace SIL.Harmony.Db;
 /// SnapshotId shadow FK, value converters) is derived from the EF model, so no per-entity code is
 /// required.
 /// </summary>
+/// <param name="Snapshot">where the row's values come from</param>
+/// <param name="IsDelete">
+/// Remove the entity's row instead of writing it. Usually the snapshot's <see cref="ObjectSnapshot.EntityIsDeleted"/>;
+/// it differs for an entity a replay no longer creates, whose row goes although its last known snapshot is a live one.
+/// </param>
+internal readonly record struct ProjectedWrite(ObjectSnapshot Snapshot, bool IsDelete);
+
+/// <summary>What a rollback to a checkpoint removed.</summary>
+/// <param name="EntityIds">every entity that lost a snapshot</param>
+/// <param name="RootSnapshots">
+/// by entity id, the first snapshot of each entity created after the checkpoint, which therefore has no snapshot left
+/// </param>
+internal sealed record RolledBackEntities(IReadOnlySet<Guid> EntityIds, IReadOnlyDictionary<Guid, ObjectSnapshot> RootSnapshots)
+{
+    public static readonly RolledBackEntities None = new(new HashSet<Guid>(), new Dictionary<Guid, ObjectSnapshot>());
+}
+
 internal class FastProjection
 {
     private readonly HarmonyConfig _crdtConfig;
@@ -26,10 +43,14 @@ internal class FastProjection
         _crdtConfig = crdtConfig.Value;
     }
 
+    /// <param name="extraWrites">
+    /// rows to write besides those of <paramref name="snapshots"/>, from snapshots that are already saved or gone
+    /// </param>
     public async Task AddSnapshotsRawAsync(
         ICrdtDbContext dbContext,
         IReadOnlyCollection<ObjectSnapshot> snapshots,
-        Func<IReadOnlyCollection<ObjectSnapshot>, ValueTask>? afterProjectedWrite = null)
+        Func<IReadOnlyCollection<ProjectedWrite>, ValueTask>? afterProjectedWrite = null,
+        IReadOnlyCollection<ProjectedWrite>? extraWrites = null)
     {
         // AddSnapshots is normally called inside a caller-managed transaction; reuse it so the raw
         // SQL runs on the same connection/transaction as the snapshot insert. When called outside a
@@ -45,11 +66,15 @@ internal class FastProjection
 
             if (_crdtConfig.EnableProjectedTables)
             {
-                var latest = LatestPerEntity(snapshots);
-                await ProjectAsync(dbContext, latest);
-                if (latest.Count > 0 && afterProjectedWrite is not null)
+                List<ProjectedWrite> writes =
+                [
+                    .. LatestPerEntity(snapshots).Values.Select(s => new ProjectedWrite(s, IsDelete: s.EntityIsDeleted)),
+                    .. extraWrites ?? [],
+                ];
+                await ProjectAsync(dbContext, writes);
+                if (writes.Count > 0 && afterProjectedWrite is not null)
                 {
-                    await afterProjectedWrite(latest.Values);
+                    await afterProjectedWrite(writes);
                 }
             }
 
@@ -92,30 +117,31 @@ internal class FastProjection
 
     private async Task ProjectAsync(
         ICrdtDbContext dbContext,
-        Dictionary<Guid, ObjectSnapshot> latest)
+        List<ProjectedWrite> writes)
     {
+        if (writes.Count == 0) return;
         EnsureSupportedProvider(dbContext.Database.ProviderName);
         var connection = dbContext.Database.GetDbConnection();
         var transaction = dbContext.Database.CurrentTransaction!.GetDbTransaction();
         var sqlHelper = dbContext.Database.GetService<ISqlGenerationHelper>();
 
-        var byType = latest.Values
-            .GroupBy(s => s.Entity.DbObject.GetType())
+        var byType = writes
+            .GroupBy(w => w.Snapshot.Entity.DbObject.GetType())
             .ToDictionary(g => g.Key, g => g.ToList());
 
         await DeferForeignKeyChecks(dbContext);
 
         // deletes first (like the slow path) so a unique value can be freed and re-inserted within the same batch
-        foreach (var (type, snapshots) in byType)
+        foreach (var (type, typeWrites) in byType)
         {
-            var deleted = snapshots.Where(s => s.EntityIsDeleted).ToList();
+            var deleted = typeWrites.Where(w => w.IsDelete).Select(w => w.Snapshot).ToList();
             if (deleted.Count == 0) continue;
             await DeletePerQueryAsync(connection, transaction, GetTableInfo(dbContext, type, sqlHelper), deleted);
         }
 
-        foreach (var (type, snapshots) in byType)
+        foreach (var (type, typeWrites) in byType)
         {
-            var live = snapshots.Where(s => !s.EntityIsDeleted).ToList();
+            var live = typeWrites.Where(w => !w.IsDelete).Select(w => w.Snapshot).ToList();
             if (live.Count == 0) continue;
             await UpsertPerQueryAsync(connection, transaction, GetTableInfo(dbContext, type, sqlHelper), live);
         }
@@ -131,14 +157,21 @@ internal class FastProjection
         await dbContext.Database.ExecuteSqlRawAsync("PRAGMA defer_foreign_keys = ON;");
     }
 
-    private static async Task UpsertPerQueryAsync(
+    private static Task UpsertPerQueryAsync(
         DbConnection connection, DbTransaction transaction, ProjectedTableInfo info, List<ObjectSnapshot> rows)
+    {
+        return ExecutePerRowAsync(connection, transaction, info.InsertSql, info.Columns, rows);
+    }
+
+    /// <summary>runs <paramref name="sql"/> once per row, with parameter @p0, @p1... for each of <paramref name="columns"/></summary>
+    private static async Task ExecutePerRowAsync(
+        DbConnection connection, DbTransaction transaction, string sql, IReadOnlyList<ColumnInfo> columns, List<ObjectSnapshot> rows)
     {
         await using var command = connection.CreateCommand();
         command.Transaction = transaction;
-        command.CommandText = info.InsertSql;
-        var parameters = new DbParameter[info.Columns.Count];
-        for (var i = 0; i < info.Columns.Count; i++)
+        command.CommandText = sql;
+        var parameters = new DbParameter[columns.Count];
+        for (var i = 0; i < columns.Count; i++)
         {
             var p = command.CreateParameter();
             p.ParameterName = "@p" + i;
@@ -150,30 +183,18 @@ internal class FastProjection
         foreach (var snapshot in rows)
         {
             var dbObject = snapshot.Entity.DbObject;
-            for (var i = 0; i < info.Columns.Count; i++)
+            for (var i = 0; i < columns.Count; i++)
             {
-                parameters[i].Value = ToParameterValue(GetProviderValue(info.Columns[i], snapshot, dbObject));
+                parameters[i].Value = ToParameterValue(GetProviderValue(columns[i], snapshot, dbObject));
             }
             await command.ExecuteNonQueryAsync();
         }
     }
 
-    private static async Task DeletePerQueryAsync(
+    private static Task DeletePerQueryAsync(
         DbConnection connection, DbTransaction transaction, ProjectedTableInfo info, List<ObjectSnapshot> rows)
     {
-        await using var command = connection.CreateCommand();
-        command.Transaction = transaction;
-        command.CommandText = info.DeleteSql;
-        var p = command.CreateParameter();
-        p.ParameterName = "@p0";
-        command.Parameters.Add(p);
-        command.Prepare();
-
-        foreach (var snapshot in rows)
-        {
-            p.Value = ToParameterValue(GetProviderValue(info.PrimaryKey, snapshot, snapshot.Entity.DbObject));
-            await command.ExecuteNonQueryAsync();
-        }
+        return ExecutePerRowAsync(connection, transaction, info.DeleteSql, [info.PrimaryKey], rows);
     }
 
     private static object? GetProviderValue(ColumnInfo column, ObjectSnapshot snapshot, object dbObject)

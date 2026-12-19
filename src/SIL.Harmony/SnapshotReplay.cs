@@ -54,6 +54,7 @@ internal class SnapshotReplay(IOptions<HarmonyConfig> config, ILogger<SnapshotWo
             : null;
 
         ISnapshotView baseline;
+        RolledBackEntities? rolledBack = null;
         // A database with no checkpoints replays all of history,
         // which is what we want, because it will trigger creating checkpoints
         if (checkpoint is null)
@@ -64,28 +65,29 @@ internal class SnapshotReplay(IOptions<HarmonyConfig> config, ILogger<SnapshotWo
         }
         else
         {
-            await repo.DeleteSnapshotsAfter(checkpoint.Commit);
+            rolledBack = await repo.DeleteSnapshotsAfter(checkpoint.Commit);
             //the current table is the state at the checkpoint, because the delete above just made it so
             baseline = repo.CurrentSnapshotView();
         }
 
         await PreloadTouched(baseline, commitsToApply);
         var replay = await SnapshotWorker.ComputeNewSnapshotsAndCheckpoints(baseline, commitsToApply, Config, logger, policy);
-        await repo.AddSnapshots(replay.Snapshots, replay.CheckpointFlags, rewound is null ? null : PreBatchSnapshots(replay, rewound));
+        await repo.AddSnapshots(replay.Snapshots, replay.CheckpointFlags, rewound is null ? null : PreBatchSnapshots(replay, rewound), rolledBack);
     }
 
     /// <summary>
-    /// Each replayed entity's snapshot from before this batch: the current one the rewind deleted if there was one,
-    /// otherwise the one in the checkpoint baseline.
+    /// Each entity's snapshot from before this batch: the current one the rewind deleted if there was one, otherwise
+    /// the one in the checkpoint baseline. A rewound entity is included even when the replay gave it no snapshot,
+    /// because its projected row is still rewritten from what the rewind left of it.
     /// </summary>
     private static Dictionary<Guid, ObjectSnapshot?> PreBatchSnapshots(
         SnapshotWorker.ReplayResult replay,
         Dictionary<Guid, ObjectSnapshot> rewound)
     {
         var preBatch = new Dictionary<Guid, ObjectSnapshot?>(replay.BaselineSnapshots);
-        foreach (var entityId in replay.BaselineSnapshots.Keys)
+        foreach (var (entityId, snapshot) in rewound)
         {
-            if (rewound.TryGetValue(entityId, out var snapshot)) preBatch[entityId] = snapshot;
+            preBatch[entityId] = snapshot;
         }
         return preBatch;
     }

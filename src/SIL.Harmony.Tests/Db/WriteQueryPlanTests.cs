@@ -2,6 +2,7 @@ using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using SIL.Harmony.Config;
 using SIL.Harmony.Db;
 using SIL.Harmony.Sample;
 
@@ -25,6 +26,9 @@ public class WriteQueryPlanTests
         {
             services.ConfigureDbContext<SampleDbContext>(builder => builder.AddInterceptors(plans));
             if (withProjectedEntityInterceptor) services.AddScoped<IProjectedEntityInterceptor, NoOpInterceptor>();
+            //this is about Harmony's own queries: the sample's antonym-text reaction looks up what references a word
+            //whose text changed, which scans the snapshots like the delete below does
+            services.Configure<HarmonyConfig>(config => config.Reactions.Clear());
         });
         var wordIds = Enumerable.Range(0, entityCount).Select(_ => Guid.NewGuid()).ToArray();
         //the first write has no checkpoint to resume from, so it loads the whole (empty) history, which is a scan
@@ -80,6 +84,8 @@ public class WriteQueryPlanTests
         {
             services.ConfigureDbContext<SampleDbContext>(builder => builder.AddInterceptors(plans));
             services.AddScoped<IProjectedEntityInterceptor, NoOpInterceptor>();
+            //the replayed text changes would set off the sample's antonym-text reaction, whose referrer lookup scans the snapshots
+            services.Configure<HarmonyConfig>(config => config.Reactions.Clear());
         });
         var wordId = Guid.NewGuid();
         var first = await dataModelTest.WriteNextChange(dataModelTest.SetWord(wordId, "first"));
