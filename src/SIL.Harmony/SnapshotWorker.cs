@@ -28,6 +28,13 @@ internal class SnapshotWorker : ISnapshotView
     /// <see cref="_latestSnapshots"/> when the cascade finishes and are dropped when it is skipped.
     /// </summary>
     private readonly Dictionary<Guid, ObjectSnapshot> _staged = [];
+    /// <summary>
+    /// Baselines of the entities the cascade being applied touched for the first time in this replay. They move into
+    /// <see cref="_baselineSnapshots"/> with <see cref="_staged"/> and are dropped with it.
+    /// </summary>
+    private readonly Dictionary<Guid, ObjectSnapshot?> _stagedBaselines = [];
+    /// <summary>each replayed entity's snapshot in the baseline, null when the baseline didn't have it</summary>
+    private readonly Dictionary<Guid, ObjectSnapshot?> _baselineSnapshots = [];
 
     /// <param name="baseline">the snapshots the commits are applied on top of</param>
     /// <param name="policy">which commits throw <see cref="CommitValidationException"/> when a change targets an
@@ -58,13 +65,28 @@ internal class SnapshotWorker : ISnapshotView
     /// The snapshots to persist, and which of the batch commits a later replay can resume from.
     /// Persisting both is the caller's job.
     /// </summary>
-    internal static async Task<(IReadOnlyList<ObjectSnapshot> Snapshots, CheckpointFlag[] CheckpointFlags)> ComputeNewSnapshotsAndCheckpoints(
+    /// <returns>also each replayed entity's baseline snapshot, see <see cref="ReplayResult.BaselineSnapshots"/></returns>
+    internal static async Task<ReplayResult> ComputeNewSnapshotsAndCheckpoints(
         ISnapshotView baseline, SortedSet<Commit> commits, HarmonyConfig crdtConfig, ILogger logger, ReplayPolicy policy = default)
     {
         var worker = new SnapshotWorker(baseline, commits, crdtConfig, logger, policy);
         await worker.ApplyCommitChanges();
         IReadOnlyList<ObjectSnapshot> snapshots = [.. worker._keptSupersededSnapshots, .. worker._latestSnapshots.Values];
-        return (snapshots, worker._checkpointPolicy.CheckpointFlags());
+        return new ReplayResult(snapshots, worker._checkpointPolicy.CheckpointFlags(), worker._baselineSnapshots);
+    }
+
+    /// <param name="BaselineSnapshots">for every entity in <paramref name="Snapshots"/>, its snapshot in the baseline;
+    /// null when the baseline didn't have it</param>
+    internal sealed record ReplayResult(
+        IReadOnlyList<ObjectSnapshot> Snapshots,
+        CheckpointFlag[] CheckpointFlags,
+        IReadOnlyDictionary<Guid, ObjectSnapshot?> BaselineSnapshots)
+    {
+        public void Deconstruct(out IReadOnlyList<ObjectSnapshot> snapshots, out CheckpointFlag[] checkpointFlags)
+        {
+            snapshots = Snapshots;
+            checkpointFlags = CheckpointFlags;
+        }
     }
 
     private async ValueTask ApplyCommitChanges()
@@ -80,7 +102,7 @@ internal class SnapshotWorker : ISnapshotView
                 catch (Exception e) when (commitChange.AuthoredModelVersion > _crdtConfig.CurrentModelVersion)
                 {
                     LogSkippedFutureChange(commitChange, commit, e);
-                    _staged.Clear();
+                    DropStaged();
                     continue;
                 }
 
@@ -154,6 +176,14 @@ internal class SnapshotWorker : ISnapshotView
                 LogSkippedEditOfMissingEntity(change, commit);
                 return;
             }
+        }
+
+        // The delete cascade listed its referrers when the entity was deleted. A change that ran since, earlier in the
+        // cascade, may have dropped the reference already, and then the referrer is left as it is.
+        if (change is RemoveReferenceChange removeReference && prevSnapshot is not null &&
+            !prevSnapshot.References.Contains(removeReference.DeletedEntityId))
+        {
+            return;
         }
 
         if (prevSnapshot is not null && !DeclaredTypeMatches(change, prevSnapshot))
@@ -306,12 +336,25 @@ internal class SnapshotWorker : ISnapshotView
 
         await _crdtConfig.BeforeSaveObject.Invoke(entity.DbObject, newSnapshot);
 
+        // The first touch's prevSnapshot is the baseline's. It is only known here, but it is recorded in
+        // _baselineSnapshots when the cascade is promoted: a skipped cascade leaves no snapshot of the entity, so it
+        // must not leave a baseline for it either. An entity an earlier cascade touched already has its baseline.
+        if (!_baselineSnapshots.ContainsKey(newSnapshot.EntityId))
+        {
+            _stagedBaselines.TryAdd(newSnapshot.EntityId, prevSnapshot);
+        }
+
         _staged[newSnapshot.EntityId] = newSnapshot;
     }
 
     /// <summary>The cascade finished, so its snapshots become each entity's newest.</summary>
     private void PromoteStaged()
     {
+        foreach (var (entityId, baselineSnapshot) in _stagedBaselines)
+        {
+            _baselineSnapshots.TryAdd(entityId, baselineSnapshot);
+        }
+
         foreach (var newSnapshot in _staged.Values)
         {
             if (_latestSnapshots.TryGetValue(newSnapshot.EntityId, out var superseded) && _checkpointPolicy.Supersede(superseded, by: newSnapshot))
@@ -322,7 +365,14 @@ internal class SnapshotWorker : ISnapshotView
             _latestSnapshots[newSnapshot.EntityId] = newSnapshot;
         }
 
+        DropStaged();
+    }
+
+    /// <summary>Forgets the cascade being applied, as if none of its changes had run.</summary>
+    private void DropStaged()
+    {
         _staged.Clear();
+        _stagedBaselines.Clear();
     }
 
     public async ValueTask<ObjectSnapshot?> GetAsync(Guid entityId)

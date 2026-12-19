@@ -100,25 +100,27 @@ public static class CrdtSampleKernel
             {
                 builder.HasMany(w => w.Tags)
                     .WithMany()
-                    .UsingEntity<WordTag>();
+                    .UsingEntity<WordTag>(
+                        r => r.HasOne<Tag>().WithMany().HasForeignKey(wt => wt.TagId).OnDelete(DeleteBehavior.NoAction),
+                        l => l.HasOne<Word>().WithMany().HasForeignKey(wt => wt.WordId).OnDelete(DeleteBehavior.NoAction));
                 builder.HasOne((w) => w.Antonym)
                     .WithMany()
                     .HasForeignKey(w => w.AntonymId)
-                    .OnDelete(DeleteBehavior.SetNull);
+                    .OnDelete(DeleteBehavior.NoAction);
             })
             .Add<Definition>(builder =>
             {
                 builder.HasOne<Word>()
                     .WithMany()
                     .HasForeignKey(d => d.WordId)
-                    .OnDelete(DeleteBehavior.Cascade);
+                    .OnDelete(DeleteBehavior.NoAction);
             })
             .Add<Example>(builder =>
             {
                 builder.HasOne<Definition>()
                     .WithMany()
                     .HasForeignKey(e => e.DefinitionId)
-                    .OnDelete(DeleteBehavior.Cascade);
+                    .OnDelete(DeleteBehavior.NoAction);
             })
             .Add<Tag>(builder =>
             {

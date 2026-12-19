@@ -95,7 +95,7 @@ public class RolledBackProjectionTests : DataModelTestBase
         await WriteNextChange(NewExampleChange.FromString(definition, "an example", example));
         _noteSet = await WriteNextChange(SetWordNote(_a, "another note"));
         //the definition moves to a word this change creates, and its row follows. The replay then removes that word's
-        //row, which would take the definition's row and the example's with it (ON DELETE CASCADE)
+        //row, which the definition's row still points at unless the same batch writes it back under its old word
         await WriteNextChange(new MoveNoteChange(_a, created, createTarget: true, adoptDefinitionId: definition));
         (await ProjectedDefinition(definition))!.WordId.Should().Be(created);
 

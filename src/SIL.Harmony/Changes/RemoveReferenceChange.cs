@@ -10,6 +10,9 @@ internal sealed class RemoveReferenceChange(Guid entityId, Guid deletedEntityId)
 {
     public Guid EntityId { get; set; } = entityId;
 
+    /// <summary>the deleted entity the reference points at</summary>
+    internal Guid DeletedEntityId => deletedEntityId;
+
     /// <summary>applies to an entity of any type</summary>
     public Type? EntityType => null;
 
