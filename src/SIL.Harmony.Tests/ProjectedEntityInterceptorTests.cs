@@ -427,9 +427,12 @@ public class ProjectedEntityInterceptorTests
         //the tag now comes first, so the replay skips the later word create on its id
         await fixture.WriteChangeBefore(word, new SetTagChange(id, "t"));
 
-        var change = LastChangeFor(interceptor, id);
+        var changes = interceptor.Batches[^1].Changes.Where(c => c.EntityId == id).ToList();
+        changes.Should().HaveCount(2);
+        var change = changes.Single(c => c.Kind == ProjectedChangeKind.Upsert);
         change.ClrType.Should().Be<Tag>();
         change.Previous.Should().BeNull();
+        changes.Single(c => c.Kind == ProjectedChangeKind.Delete).ClrType.Should().Be<Word>("the word's row is removed");
     }
 
     private sealed class OrderRecordingInterceptor(

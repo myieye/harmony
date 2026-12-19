@@ -86,6 +86,22 @@ public class RolledBackProjectionTests : DataModelTestBase
     }
 
     [Fact]
+    public async Task AnIdTheReplayGivesToAnotherTypeLosesItsOldRow()
+    {
+        var created = Guid.NewGuid();
+        await WriteNextChange(new MoveNoteChange(_a, created, createTarget: true));
+        (await ProjectedWord(created))!.Text.Should().Be("the note");
+
+        //sorts before the move, so the id is a definition's by the time the move would create a word on it
+        await AddCommitsViaSync([CommitAt(_noteSet.DateTime.AddHours(1), NewDefinition(_c, "a definition", "noun", definitionId: created))]);
+
+        (await DataModel.GetLatest<Definition>(created)).Should().NotBeNull();
+        (await ProjectedDefinition(created)).Should().NotBeNull();
+        (await ProjectedWord(created)).Should().BeNull("the id is a definition's now, and replay created no word on it");
+        await this.AssertMatchesRegeneration();
+    }
+
+    [Fact]
     public async Task ARowUnderAParentTheReplayNoLongerCreatesKeepsItsChildren()
     {
         var created = Guid.NewGuid();

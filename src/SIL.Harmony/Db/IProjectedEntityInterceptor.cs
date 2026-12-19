@@ -14,6 +14,10 @@ public interface IProjectedEntityInterceptor
 public sealed class ProjectedEntityBatch
 {
     public required ICrdtDbContext DbContext { get; init; }
+    /// <summary>
+    /// One change per projected row. An id that an out-of-order commit gave to another type has two: a delete of its
+    /// row of the old type and an upsert of its row of the new one.
+    /// </summary>
     public required IReadOnlyList<ProjectedEntityChange> Changes { get; init; }
 }
 
