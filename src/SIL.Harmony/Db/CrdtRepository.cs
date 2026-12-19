@@ -448,24 +448,13 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
         IReadOnlyCollection<ObjectSnapshot> replayedSnapshots)
     {
         if (rolledBack.EntityIds.Count == 0) return [];
-        var writes = new List<ProjectedWrite>();
-        //an id the rollback took the root of can come back as another type, e.g. when a late commit claims the id of an
-        //entity a dynamic change created. The new row goes to another table, so the old one has to go explicitly
-        foreach (var replayed in replayedSnapshots.DistinctBy(s => s.EntityId).OrderBy(s => s.EntityId))
-        {
-            if (rolledBack.RootSnapshots.TryGetValue(replayed.EntityId, out var root) &&
-                root.Entity.DbObject.GetType() != replayed.Entity.DbObject.GetType())
-            {
-                writes.Add(new ProjectedWrite(root, IsDelete: true));
-            }
-        }
-
         var staleIds = rolledBack.EntityIds.ToHashSet();
         staleIds.ExceptWith(replayedSnapshots.Select(s => s.EntityId));
-        if (staleIds.Count == 0) return writes;
+        if (staleIds.Count == 0) return [];
 
         var survivors = CurrentSnapshotView();
         await survivors.PreloadAsync(staleIds);
+        var writes = new List<ProjectedWrite>(staleIds.Count);
         //ordered, so the batch an app is notified with is the same on every run
         foreach (var entityId in staleIds.Order())
         {
