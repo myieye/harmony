@@ -84,6 +84,8 @@ public class WriteQueryPlanTests
         {
             services.ConfigureDbContext<SampleDbContext>(builder => builder.AddInterceptors(plans));
             services.AddScoped<IProjectedEntityInterceptor, NoOpInterceptor>();
+            //the replayed text changes would set off the sample's antonym-text reaction, whose referrer lookup scans the snapshots
+            services.Configure<HarmonyConfig>(config => config.Reactions.Clear());
         });
         var wordId = Guid.NewGuid();
         var first = await dataModelTest.WriteNextChange(dataModelTest.SetWord(wordId, "first"));
