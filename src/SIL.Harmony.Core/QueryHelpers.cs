@@ -60,20 +60,15 @@ public static class QueryHelpers
                     break;
                 case SyncPlan.SendAfterRemoteTimestamp:
                     var afterHead = AfterHead(remoteClientState!);
-                    var upToHead = new ClientStateBuilder { ClientId = localClientState.ClientId };
-                    if (!remoteClientState!.OnlyHasTimestamp)
-                    {
-                        await foreach (var (_, commitId, dateTime) in clientCommits
-                                           .Where(c => c.HybridDateTime.DateTime < afterHead)
-                                           .Select(c => new SimpleCommit(c.ClientId, c.Id, c.HybridDateTime.DateTime))
-                                           .AsAsyncEnumerable())
-                            upToHead.Add(commitId, dateTime);
-                    }
+                    var newerCommits = clientCommits.Where(c => c.HybridDateTime.DateTime >= afterHead);
+                    var newer = new ClientStateBuilder { ClientId = localClientState.ClientId };
+                    await foreach (var (_, commitId, dateTime) in newerCommits
+                                       .Select(c => new SimpleCommit(c.ClientId, c.Id, c.HybridDateTime.DateTime))
+                                       .AsAsyncEnumerable())
+                        newer.Add(commitId, dateTime);
 
-                    var toSend = HasGap(localClientState, remoteClientState, upToHead)
-                        ? clientCommits
-                        : clientCommits.Where(c => c.HybridDateTime.DateTime >= afterHead);
-                    await foreach (var commit in toSend.AsAsyncEnumerable())
+                    var hasGap = HasGap(localClientState, remoteClientState!, newer.Build());
+                    await foreach (var commit in (hasGap ? clientCommits : newerCommits).AsAsyncEnumerable())
                         yield return commit;
                     break;
             }
@@ -160,12 +155,16 @@ public static class QueryHelpers
 
     /// <summary>
     /// A head doesn't prove the remote has everything before it: a client whose clock was set back, or that has two clocks,
-    /// can still write a commit at or before a head it already sent. So the remote's state has to match ours up to there.
+    /// can still write a commit at or before a head it already sent. So the remote's count and hash have to match ours
+    /// without the commits after its head. Subtracting those is cheaper than reading the ones before it, which can be the whole history.
     /// </summary>
-    private static bool HasGap(ClientState local, ClientState remote, ClientStateBuilder localUpToRemoteHead)
+    private static bool HasGap(ClientState local, ClientState remote, ClientState newerThanRemote)
     {
         //an older peer reports nothing to compare
-        if (remote.OnlyHasTimestamp || localUpToRemoteHead.Build() == remote) return false;
+        if (remote.OnlyHasTimestamp) return false;
+        if (local.CommitCount - newerThanRemote.CommitCount == remote.CommitCount
+            //XOR takes a commit back out of the hash
+            && (local.Hash ^ newerThanRemote.Hash) == remote.Hash) return false;
         using var activity = HarmonyActivitySource.Source.StartActivity(nameof(HasGap));
         if (activity is { IsAllDataRequested: true }) RecordRecovery(activity, local, remote, SyncPlan.SendAll);
         return true;
@@ -204,12 +203,13 @@ public static class QueryHelpers
                     break;
                 case SyncPlan.SendAfterRemoteTimestamp:
                     var afterHead = AfterHead(remoteClientState!);
-                    var upToHead = new ClientStateBuilder { ClientId = localClientState.ClientId };
-                    foreach (var commit in clientCommits.Where(c => c.DateTime < afterHead))
-                        upToHead.Add(commit.Id, commit.DateTime);
+                    var newerCommits = clientCommits.Where(c => c.DateTime >= afterHead).ToArray();
+                    var newer = new ClientStateBuilder { ClientId = localClientState.ClientId };
+                    foreach (var commit in newerCommits)
+                        newer.Add(commit.Id, commit.DateTime);
 
-                    var hasGap = HasGap(localClientState, remoteClientState!, upToHead);
-                    foreach (var commit in clientCommits.Where(c => hasGap || c.DateTime >= afterHead))
+                    var hasGap = HasGap(localClientState, remoteClientState!, newer.Build());
+                    foreach (var commit in hasGap ? clientCommits : newerCommits)
                         yield return commit;
                     break;
             }
