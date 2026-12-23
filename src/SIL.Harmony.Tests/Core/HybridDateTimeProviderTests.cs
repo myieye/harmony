@@ -98,4 +98,48 @@ public class HybridDateTimeProviderTests
         next.DateTime.Should().Be(_baseTime.AddHours(5));
         next.Counter.Should().Be(3);
     }
+
+    //Postgres cuts off anything finer, so other clients would order the commit by another time than its author
+    [Fact]
+    public void GetDateTime_IsAWholeMicrosecond()
+    {
+        var (provider, clock) = NewProvider(HybridDateTimeProvider.DefaultLastDateTime);
+        clock.Now = _baseTime.AddTicks(19);
+
+        provider.GetDateTime().Should().Be(new HybridDateTime(_baseTime.AddTicks(10), 0));
+
+        clock.Now = _baseTime.AddTicks(20);
+        provider.GetDateTime().Should().Be(new HybridDateTime(_baseTime.AddTicks(20), 0));
+    }
+
+    [Fact]
+    public void GetDateTime_WithinTheSameMicrosecond_IncrementsCounter()
+    {
+        var (provider, clock) = NewProvider(HybridDateTimeProvider.DefaultLastDateTime);
+        clock.Now = _baseTime.AddTicks(11);
+        provider.GetDateTime();
+        clock.Now = _baseTime.AddTicks(19);
+
+        provider.GetDateTime().Should().Be(new HybridDateTime(_baseTime.AddTicks(10), 1));
+    }
+
+    //older versions stored finer times, and those are never changed
+    [Theory]
+    [InlineData(0)]
+    [InlineData(5)]
+    [InlineData(-36_000_000_000)]
+    public void GetDateTime_AfterAFinerTime_UsesTheNextMicrosecond(long clockTicks)
+    {
+        var finer = new HybridDateTime(_baseTime.AddTicks(7), 3);
+        var (provider, clock) = NewProvider(HybridDateTimeProvider.DefaultLastDateTime);
+        provider.TakeLatestTime([finer]);
+        clock.Now = _baseTime.AddTicks(clockTicks);
+
+        var first = provider.GetDateTime();
+        var second = provider.GetDateTime();
+
+        first.Should().Be(new HybridDateTime(_baseTime.AddTicks(10), 0));
+        second.Should().Be(new HybridDateTime(_baseTime.AddTicks(10), 1));
+        first.Should().BeGreaterThan(finer);
+    }
 }
