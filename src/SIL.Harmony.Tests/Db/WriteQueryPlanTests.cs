@@ -35,8 +35,7 @@ public class WriteQueryPlanTests
 
         plans.Steps.Should().Contain(step => step.Sql.Contains("json_each"), "the write should prefetch");
         ShouldReadSnapshotsByIndexWheneverScanningS(plans);
-        plans.Steps.Where(step => step.Plan.StartsWith("SCAN", StringComparison.Ordinal))
-            .Select(step => step.Plan).Distinct()
+        ScansOf(plans)
             .Should().BeSubsetOf([
                 //the prefetched rows, and the json_each over the id list
                 "SCAN s",
@@ -61,8 +60,7 @@ public class WriteQueryPlanTests
         plans.Steps.Should().Contain(step => step.Sql.Contains("instr(\"References\""), "the delete should look up what references the word");
         ShouldReadSnapshotsByIndexWheneverScanningS(plans);
         //scanning the snapshots for the id is the point; grouping every entity's history is what this guards against
-        plans.Steps.Where(step => step.Plan.StartsWith("SCAN", StringComparison.Ordinal))
-            .Select(step => step.Plan).Distinct()
+        ScansOf(plans)
             .Should().BeSubsetOf([
                 "SCAN Snapshots",
                 "SCAN s",
@@ -90,14 +88,23 @@ public class WriteQueryPlanTests
 
         plans.Steps.Should().Contain(step => step.Sql.Contains("json_each"), "the rewound entities' current snapshots should be read by id");
         ShouldReadSnapshotsByIndexWheneverScanningS(plans);
-        plans.Steps.Where(step => step.Plan.StartsWith("SCAN", StringComparison.Ordinal))
-            .Select(step => step.Plan).Distinct()
+        ScansOf(plans)
             .Should().BeSubsetOf([
                 "SCAN s",
                 "SCAN json_each VIRTUAL TABLE INDEX 1:",
                 "SCAN CONSTANT ROW",
             ]);
     }
+
+    private static IEnumerable<string> ScansOf(QueryPlanRecorder plans) => plans.Steps
+        .Where(step => step.Plan.StartsWith("SCAN", StringComparison.Ordinal) && !ReadsOnlyTheNewestCommit(step))
+        .Select(step => step.Plan).Distinct();
+
+    /// <summary>SQLite calls it a scan, but with no filter the first index entry is the answer, so it stops there whatever the size of the history</summary>
+    private static bool ReadsOnlyTheNewestCommit(PlanStep step) =>
+        step.Plan == "SCAN c USING COVERING INDEX IX_Commits_DateTime_Counter_Id"
+        && step.Sql.EndsWith("LIMIT 1", StringComparison.Ordinal)
+        && !step.Sql.Contains("WHERE", StringComparison.Ordinal);
 
     private sealed class NoOpInterceptor : IProjectedEntityInterceptor
     {
