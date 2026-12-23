@@ -120,27 +120,62 @@ public class ResourceService<TMetadata> where TMetadata : class
         return await localResource.Select(l => new HarmonyResource<TMetadata>(l, remoteResources.GetValueOrDefault(l.Id))).ToArrayAsync();
     }
 
+    /// <summary>
+    /// upload every resource that is pending upload. A resource that fails doesn't stop the others, unless the server can't be reached.
+    /// </summary>
+    /// <exception cref="AggregateException">more than one upload failed; a single error is thrown as is. The successful uploads are saved either way</exception>
     public async Task UploadPendingResources(Guid clientId, IRemoteResourceService<TMetadata> remoteResourceService, CommitMetadata? commitMetadata = null)
     {
         ValidateResourcesSetup();
         var pendingUploads = await ListResourcesPendingUpload();
         if (pendingUploads is []) return;
         var changes = new List<IChange>(pendingUploads.Length);
-        try
+        var errors = new List<Exception>();
+        foreach (var resource in pendingUploads)
         {
-            foreach (var resource in pendingUploads)
+            try
             {
                 //we know that local path is not null because we filtered for resources that are not uploaded yet
                 var uploadResult = await remoteResourceService.UploadResource(resource.Id, resource.LocalPath!, resource.Metadata);
                 changes.Add(new RemoteResourceUploadedChange<TMetadata>(resource.Id, uploadResult.RemoteId, uploadResult.Metadata));
             }
+            catch (Exception e)
+            {
+                errors.Add(e);
+                if (IsServerUnreachable(e)) break;
+            }
         }
-        finally
+
+        try
         {
-            //if upload throws at any point we will at least save the changes that did get made.
-            //when the first upload throws there is nothing to save, and AddChanges would write an empty commit
+            //when no upload succeeded there is nothing to save, and AddChanges would write an empty commit
             if (changes.Count > 0) await _dataModel.AddChanges(clientId, changes, commitMetadata);
         }
+        catch (Exception e)
+        {
+            errors.Add(e);
+        }
+
+        SyncService.ThrowIfAnyErrors(errors);
+    }
+
+    /// <summary>
+    /// Only errors that would fail every file. Anything else, a timeout included, may be down to the one file,
+    /// and stopping for it would keep the files after it from ever being uploaded.
+    /// </summary>
+    private static bool IsServerUnreachable(Exception? error)
+    {
+        for (; error is not null; error = error.InnerException)
+        {
+            if (error is HttpRequestException
+                {
+                    HttpRequestError: HttpRequestError.NameResolutionError
+                    or HttpRequestError.ConnectionError
+                    or HttpRequestError.SecureConnectionError
+                }) return true;
+        }
+
+        return false;
     }
 
     public async Task UploadPendingResource(Guid resourceId, Guid clientId, IRemoteResourceService<TMetadata> remoteResourceService, CommitMetadata? commitMetadata = null)
