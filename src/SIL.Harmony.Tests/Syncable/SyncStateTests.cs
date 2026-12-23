@@ -130,6 +130,20 @@ public class SyncStateTests
             .Should().Equal(commits[1], commits[2]);
     }
 
+    [Fact]
+    public async Task GetCommitsMissingFromRemote_CountsTheWholeMillisecondOfTheHeadAsReceived()
+    {
+        var clientId = Guid.NewGuid();
+        var headMillisecond = DateTimeOffset.UnixEpoch.AddMilliseconds(5);
+        Commit[] received = [NewCommit(clientId, headMillisecond), NewCommit(clientId, headMillisecond.AddTicks(9_999))];
+        var newer = NewCommit(clientId, headMillisecond.AddMilliseconds(1));
+        Commit[] commits = [.. received, newer];
+        var localState = new SyncState(await BuildSyncState(commits));
+        var remoteState = new SyncState(await BuildSyncState(received));
+
+        commits.GetCommitsMissingFromRemote<Commit, IChange>(localState, remoteState).Should().Equal(newer);
+    }
+
     [Theory]
     [InlineData(0, new[] { 1, 2 })]
     [InlineData(1, new[] { 2 })]
