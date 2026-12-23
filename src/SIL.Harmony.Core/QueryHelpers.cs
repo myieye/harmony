@@ -59,14 +59,22 @@ public static class QueryHelpers
                         yield return commit;
                     break;
                 case SyncPlan.SendAfterRemoteTimestamp:
-                    var after = DateTimeOffset.FromUnixTimeMilliseconds(remoteClientState!.MaxTimestamp);
-                    await foreach (var commit in clientCommits
-                                       .Where(c => c.HybridDateTime.DateTime > after)
-                                       .AsAsyncEnumerable())
+                    var afterHead = AfterHead(remoteClientState!);
+                    var upToHead = new ClientStateBuilder { ClientId = localClientState.ClientId };
+                    if (!remoteClientState!.OnlyHasTimestamp)
                     {
-                        if (IsAfter(commit, remoteClientState.MaxTimestamp))
-                            yield return commit;
+                        await foreach (var (_, commitId, dateTime) in clientCommits
+                                           .Where(c => c.HybridDateTime.DateTime < afterHead)
+                                           .Select(c => new SimpleCommit(c.ClientId, c.Id, c.HybridDateTime.DateTime))
+                                           .AsAsyncEnumerable())
+                            upToHead.Add(commitId, dateTime);
                     }
+
+                    var toSend = HasGap(localClientState, remoteClientState, upToHead)
+                        ? clientCommits
+                        : clientCommits.Where(c => c.HybridDateTime.DateTime >= afterHead);
+                    await foreach (var commit in toSend.AsAsyncEnumerable())
+                        yield return commit;
                     break;
             }
         }
@@ -146,9 +154,22 @@ public static class QueryHelpers
         }));
     }
 
-    //the db keeps sub-millisecond precision, so re-check against the millisecond value the remote reported
-    private static bool IsAfter(CommitBase commit, long afterMs) =>
-        commit.DateTime.ToUnixTimeMilliseconds() > afterMs;
+    //heads are whole milliseconds and commits aren't, so everything in the head's millisecond counts as up to the head
+    private static DateTimeOffset AfterHead(ClientState remote) =>
+        DateTimeOffset.FromUnixTimeMilliseconds(remote.MaxTimestamp + 1);
+
+    /// <summary>
+    /// A head doesn't prove the remote has everything before it: a client whose clock was set back, or that has two clocks,
+    /// can still write a commit at or before a head it already sent. So the remote's state has to match ours up to there.
+    /// </summary>
+    private static bool HasGap(ClientState local, ClientState remote, ClientStateBuilder localUpToRemoteHead)
+    {
+        //an older peer reports nothing to compare
+        if (remote.OnlyHasTimestamp || localUpToRemoteHead.Build() == remote) return false;
+        using var activity = HarmonyActivitySource.Source.StartActivity(nameof(HasGap));
+        if (activity is { IsAllDataRequested: true }) RecordRecovery(activity, local, remote, SyncPlan.SendAll);
+        return true;
+    }
 
     public static SortedSet<T> ToSortedSet<T>(this IEnumerable<T> queryable) where T : CommitBase
     {
@@ -182,7 +203,13 @@ public static class QueryHelpers
                         yield return commit;
                     break;
                 case SyncPlan.SendAfterRemoteTimestamp:
-                    foreach (var commit in clientCommits.Where(c => IsAfter(c, remoteClientState!.MaxTimestamp)))
+                    var afterHead = AfterHead(remoteClientState!);
+                    var upToHead = new ClientStateBuilder { ClientId = localClientState.ClientId };
+                    foreach (var commit in clientCommits.Where(c => c.DateTime < afterHead))
+                        upToHead.Add(commit.Id, commit.DateTime);
+
+                    var hasGap = HasGap(localClientState, remoteClientState!, upToHead);
+                    foreach (var commit in clientCommits.Where(c => hasGap || c.DateTime >= afterHead))
                         yield return commit;
                     break;
             }
