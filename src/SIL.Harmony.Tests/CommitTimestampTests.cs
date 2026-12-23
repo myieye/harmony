@@ -93,8 +93,36 @@ public sealed class CommitTimestampTests : CommitTestBase, IAsyncLifetime
             using (await repo.Lock())
             {
                 edit = Edit(SetWord(wordId, "edited last"), many);
-                await repo.AddCommit(BuildCommit(Guid.NewGuid(), DateTimeOffset.UtcNow, [SetWord(wordId, "stored first")]));
+                await repo.AddCommit(AheadOfOurClock(SetWord(wordId, "stored first")));
             }
+        }
+        await edit;
+
+        (await _editor.GetLatest<Word>(wordId))!.Text.Should().Be("edited last");
+    }
+
+    /// <summary>another process doesn't share our lock, only the file's; a different connection string gets its own lock too</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AnEditSortsAfterACommitAnotherProcessStoredWhileItWaitedForTheFile(bool many)
+    {
+        var wordId = Guid.NewGuid();
+        await Edit(SetWord(wordId, "original"), many);
+        await using var otherProcess = new ServiceCollection()
+            .AddCrdtDataSample(b => b.UseSqlite(_dbFile.ConnectionString + ";Default Timeout=29")).BuildServiceProvider();
+
+        Task edit;
+        await using (var otherScope = otherProcess.CreateAsyncScope())
+        {
+            await using var repo = await otherScope.ServiceProvider.GetRequiredService<CrdtRepositoryFactory>().CreateRepository();
+            await using var transaction = await repo.BeginTransactionAsync();
+            edit = Task.Run(() => Edit(SetWord(wordId, "edited last"), many), TestContext.Current.CancellationToken);
+            //long enough to get to the file's lock; if it isn't there yet the test still passes
+            await Task.Delay(500, TestContext.Current.CancellationToken);
+            edit.IsCompleted.Should().BeFalse("the other process holds the file");
+            await repo.AddCommit(AheadOfOurClock(SetWord(wordId, "stored first")));
+            await transaction.CommitAsync(TestContext.Current.CancellationToken);
         }
         await edit;
 
