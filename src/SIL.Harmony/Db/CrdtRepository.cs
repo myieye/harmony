@@ -283,15 +283,18 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
     }
 
     /// <summary>
-    /// The current snapshot of every entity whose current snapshot <see cref="DeleteSnapshotsAfter"/> is about to delete
-    /// when a replay resumes from <paramref name="resumeFrom"/>. Every other entity's current snapshot survives the
-    /// delete, so the replay's baseline still has it.
+    /// Every entity whose current snapshot <see cref="DeleteSnapshotsAfter"/> is about to delete when a replay resumes
+    /// from <paramref name="resumeFrom"/>. Every other entity's current snapshot survives the delete.
     /// </summary>
-    public async Task<Dictionary<Guid, ObjectSnapshot>> CurrentSnapshotsRewoundBy(CheckpointCommit resumeFrom)
+    public async Task<List<Guid>> EntityIdsRewoundBy(CheckpointCommit resumeFrom)
     {
-        var rewoundEntityIds = await SnapshotsAfter(resumeFrom.Commit).Select(s => s.EntityId).Distinct().ToListAsync();
-        if (rewoundEntityIds.Count == 0) return [];
-        return await DbSnapshotView.CurrentSnapshotsQuery(_dbContext, upToInclusive: null, CandidateFilter.EntityIds(rewoundEntityIds))
+        return await SnapshotsAfter(resumeFrom.Commit).Select(s => s.EntityId).Distinct().ToListAsync();
+    }
+
+    public async Task<Dictionary<Guid, ObjectSnapshot>> CurrentSnapshots(IReadOnlyCollection<Guid> entityIds)
+    {
+        if (entityIds.Count == 0) return [];
+        return await DbSnapshotView.CurrentSnapshotsQuery(_dbContext, upToInclusive: null, CandidateFilter.EntityIds(entityIds))
             .ToDictionaryAsync(s => s.EntityId);
     }
 
@@ -398,9 +401,11 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
     /// <summary>
     /// Saves the snapshots and, with them, which commits a later replay can resume from.
     /// </summary>
+    /// <param name="restoredSnapshots">already saved snapshots that are current again, so their projected rows have to go back to them</param>
     /// <param name="preBatchSnapshots">becomes <see cref="ProjectedEntityChange.Previous"/>; null leaves it null</param>
     public Task AddSnapshots(IEnumerable<ObjectSnapshot> snapshots,
         IReadOnlyList<CheckpointFlag> checkpointFlags,
+        IReadOnlyCollection<ObjectSnapshot>? restoredSnapshots = null,
         IReadOnlyDictionary<Guid, ObjectSnapshot?>? preBatchSnapshots = null)
     {
         //the commits are tracked, so this rides along on the save below
@@ -413,12 +418,15 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
         return _fastProjection.AddSnapshotsRawAsync(
             _dbContext,
             snapshotList,
+            restoredSnapshots,
             notify ? latest => NotifyProjectedChanges(latest, preBatchSnapshots) : null);
     }
 
+    internal bool ProjectsTables => _crdtConfig.Value.EnableProjectedTables;
+
     internal bool ShouldNotifyProjectedChanges()
     {
-        if (!_crdtConfig.Value.EnableProjectedTables) return false;
+        if (!ProjectsTables) return false;
         if (_interceptors.Length > 0) return true;
         return !ReferenceEquals(
             _crdtConfig.Value.OnProjectedEntitiesChanged,
