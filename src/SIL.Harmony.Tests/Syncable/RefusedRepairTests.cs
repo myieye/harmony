@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Sample.Changes;
 
@@ -9,9 +8,9 @@ public class RefusedRepairTests
 {
     private static readonly DateTimeOffset Date = new(2000, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
-    private static Commit NewCommit(Guid clientId, DateTimeOffset dateTime)
+    private static Commit NewCommit(Guid clientId, DateTimeOffset dateTime, int counter = 0)
     {
-        var commit = new Commit { ClientId = clientId, HybridDateTime = new HybridDateTime(dateTime, 0) };
+        var commit = new Commit { ClientId = clientId, HybridDateTime = new HybridDateTime(dateTime, counter) };
         var change = new SetWordTextChange(Guid.NewGuid(), "word");
         commit.ChangeEntities.Add(new ChangeEntity<IChange> { Change = change, CommitId = commit.Id, EntityId = change.EntityId, Index = 0 });
         return commit;
@@ -33,60 +32,28 @@ public class RefusedRepairTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task EditsStillReachARemoteThatRefusesTheRepair(bool syncMany)
+    [InlineData(false, 1)]
+    [InlineData(true, 1)]
+    //a clock that was set back repeats the head's time with a higher counter
+    [InlineData(false, 0)]
+    [InlineData(true, 0)]
+    public async Task EditsStillReachARemoteThatRefusesTheRepair(bool syncMany, int secondsAfterHead)
     {
         await using var local = await new DataModelSyncBackend().CreateAsync();
         await using var remote = await new JsonSyncableSyncBackend().CreateAsync();
         var clientId = Guid.NewGuid();
         var head = NewCommit(clientId, Date);
         var refused = NewCommit(clientId, Date.AddSeconds(-1));
-        var edit = NewCommit(clientId, Date.AddSeconds(1));
+        var edit = NewCommit(clientId, Date.AddSeconds(secondsAfterHead), counter: 1);
         await remote.Syncable.AddRangeFromSync([head]);
         await local.Syncable.AddRangeFromSync([refused, head, edit]);
         var refusing = new RefusingSyncable(remote.Syncable, refused.Id);
         Func<Task> sync = syncMany ? () => local.Syncable.SyncMany([refusing]) : () => local.Syncable.SyncWith(refusing);
 
-        await sync.Should().NotThrowAsync("everything new arrived");
+        //the remote still lacks a commit, so the sync is no success
+        await sync.Should().ThrowExactlyAsync<HttpRequestException>();
 
         (await remote.Syncable.GetChanges(new([], []))).MissingFromClient.Select(c => c.Id).Should().BeEquivalentTo([head.Id, edit.Id]);
-        //nothing new to send, so the failure is the result of the sync
         await sync.Should().ThrowExactlyAsync<HttpRequestException>();
-    }
-
-    /// <summary>that sync reports success, so the trace is the only place the failure shows</summary>
-    [Fact]
-    public async Task ARepairThatFailedIsTraced_WhenTheEditsArrive()
-    {
-        using var testSource = new ActivitySource(nameof(RefusedRepairTests));
-        List<Activity> stopped = [];
-        using var listener = new ActivityListener
-        {
-            ShouldListenTo = source => source.Name is HarmonyActivitySource.ActivitySourceName or nameof(RefusedRepairTests),
-            Sample = (ref _) => ActivitySamplingResult.AllData,
-            ActivityStopped = activity => { lock (stopped) stopped.Add(activity); }
-        };
-        ActivitySource.AddActivityListener(listener);
-        await using var local = await new DataModelSyncBackend().CreateAsync();
-        await using var remote = await new JsonSyncableSyncBackend().CreateAsync();
-        var clientId = Guid.NewGuid();
-        var head = NewCommit(clientId, Date);
-        var refused = NewCommit(clientId, Date.AddSeconds(-1));
-        await remote.Syncable.AddRangeFromSync([head]);
-        await local.Syncable.AddRangeFromSync([refused, head, NewCommit(clientId, Date.AddSeconds(1))]);
-
-        //other tests run at the same time, the trace id tells this sync from theirs
-        ActivityTraceId traceId;
-        using (var sync = testSource.StartActivity("sync"))
-        {
-            traceId = sync!.TraceId;
-            await local.Syncable.SyncWith(new RefusingSyncable(remote.Syncable, refused.Id));
-        }
-
-        Activity[] mine;
-        lock (stopped) mine = [.. stopped.Where(a => a.TraceId == traceId)];
-        var failure = mine.SelectMany(a => a.Events).Should().ContainSingle(e => e.Name == "exception").Subject;
-        failure.Tags.Should().Contain(new KeyValuePair<string, object?>("exception.type", typeof(HttpRequestException).FullName));
     }
 }

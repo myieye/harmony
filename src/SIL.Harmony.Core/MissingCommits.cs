@@ -41,13 +41,15 @@ internal static class MissingCommits
 
     /// <summary>
     /// The commits that make up the hash. Trying every combination would take forever, so it looks for a run of commits
-    /// (written while a clock was behind, or lost from the end) and for any two. A wrong match would need a 64-bit collision.
+    /// (written while a clock was behind, or lost from the end) and for any two. Without a commit stored twice a match
+    /// means the remote has exactly the others, a wrong one would need a 64-bit collision.
     /// </summary>
     private static Guid[]? FindByHash(SimpleCommit[] commits, long count, ulong hash)
     {
-        //a hash of 0 matches any commit stored twice
-        if (count <= 0 || count > commits.Length || hash == 0) return null;
+        if (count <= 0 || count > commits.Length) return null;
         var hashes = Array.ConvertAll(commits, c => ClientStateBuilder.HashOf(c.CommitId));
+        //a commit stored twice is in the count and not in the hash, so the two no longer tell which commits differ
+        if (hashes.Distinct().Count() != hashes.Length) return null;
 
         var runHash = 0ul;
         for (var i = 0; i < hashes.Length; i++)
