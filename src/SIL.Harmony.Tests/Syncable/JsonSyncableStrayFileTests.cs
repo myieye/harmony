@@ -159,6 +159,27 @@ public sealed class JsonSyncableStrayFileTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task ACommitWithAnUnknownChangeInACopyStillStopsTheSync()
+    {
+        //skipping it would hide a newer app's edit, the same line in the original throws too
+        var fromNewerApp = Line(MakeCommit(1)).Replace("SetWordTextChange", "ChangeFromTheFuture");
+        File.WriteAllText(CopyPath(), Lines(MakeCommit(0)) + fromNewerApp + "\n");
+
+        await _folder.Invoking(f => f.GetSyncState()).Should().ThrowAsync<JsonException>().WithMessage("*ChangeFromTheFuture*");
+        await _folder.Invoking(f => f.AddRangeFromSync([MakeCommit(2)])).Should().ThrowAsync<JsonException>();
+        File.Exists(OriginalPath()).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ACommitStoredTwiceInOneFileCountsOnce()
+    {
+        var commit = MakeCommit(0);
+        File.WriteAllText(OriginalPath(), Lines(commit, commit));
+
+        await FolderShouldHold(commit);
+    }
+
+    [Fact]
     public async Task WritingSavesACopysCommitsInTheClientFilesAndLeavesTheCopyAlone()
     {
         var otherClient = Guid.NewGuid();
