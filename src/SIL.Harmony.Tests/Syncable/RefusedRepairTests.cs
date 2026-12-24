@@ -56,4 +56,25 @@ public class RefusedRepairTests
         (await remote.Syncable.GetChanges(new([], []))).MissingFromClient.Select(c => c.Id).Should().BeEquivalentTo([head.Id, edit.Id]);
         await sync.Should().ThrowExactlyAsync<HttpRequestException>();
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task EditsStillReachARemoteThatRefusesARepairInTheHeadsMillisecond(bool syncMany)
+    {
+        await using var local = await new DataModelSyncBackend().CreateAsync();
+        await using var remote = await new JsonSyncableSyncBackend().CreateAsync();
+        var clientId = Guid.NewGuid();
+        var head = NewCommit(clientId, Date);
+        var refused = NewCommit(clientId, Date, counter: 1);
+        var edit = NewCommit(clientId, Date.AddSeconds(1));
+        await remote.Syncable.AddRangeFromSync([head]);
+        await local.Syncable.AddRangeFromSync([head, refused, edit]);
+        var refusing = new RefusingSyncable(remote.Syncable, refused.Id);
+        Func<Task> sync = syncMany ? () => local.Syncable.SyncMany([refusing]) : () => local.Syncable.SyncWith(refusing);
+
+        await sync.Should().ThrowExactlyAsync<HttpRequestException>();
+
+        (await remote.Syncable.GetChanges(new([], []))).MissingFromClient.Select(c => c.Id).Should().BeEquivalentTo([head.Id, edit.Id]);
+    }
 }
