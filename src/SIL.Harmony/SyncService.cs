@@ -30,7 +30,7 @@ internal class SyncService(JsonSerializerOptions serializerOptions)
             missingFromRemote = Clone(missingFromRemote);
         }
         var pullTask = TryAddRange(localModel, missingFromLocal);
-        var pushTask = TryAddRange(remoteModel, missingFromRemote);
+        var pushTask = TryPush(remoteModel, missingFromRemote, remoteSyncState);
         var (pulled, pullError) = await pullTask;
         var (pushed, pushError) = await pushTask;
         ThrowIfAnyErrors([pullError, pushError]);
@@ -64,9 +64,34 @@ internal class SyncService(JsonSerializerOptions serializerOptions)
                 //cloning just to simulate the objects going over the wire
                 missingFromRemote = Clone(missingFromRemote);
             }
-            errors.Add((await TryAddRange(remote, missingFromRemote)).Error);
+            errors.Add((await TryPush(remote, missingFromRemote, remoteSyncState)).Error);
         }
         ThrowIfAnyErrors(errors);
+    }
+
+    /// <summary>
+    /// Commits before the remote's head only repair a gap, and that can be a whole history. When the push fails because they are
+    /// refused, or too many for the connection, the others are sent without them so that edits still arrive, as they did
+    /// before gaps were repaired. The error is still the result: the remote lacks commits until a later sync repairs the gap.
+    /// </summary>
+    private static async Task<(Commit[] Added, Exception? Error)> TryPush(ISyncable remote, Commit[] commits, SyncState remoteState)
+    {
+        var push = await TryAddRange(remote, commits);
+        if (push.Error is null) return push;
+        //a clock that was set back repeats the head's time, so an edit can be in the head's millisecond, but so can a refused repair
+        var newCommits = await TryPushNewer((time, head) => time >= head) ?? await TryPushNewer((time, head) => time > head);
+        return (newCommits ?? [], push.Error);
+
+        async Task<Commit[]?> TryPushNewer(Func<long, long, bool> isNewer)
+        {
+            Commit[] newer = [.. commits.Where(c => remoteState.GetClientState(c.ClientId) is not { } state
+                                                    || isNewer(c.DateTime.ToUnixTimeMilliseconds(), state.MaxTimestamp))];
+            //the same commits would fail again
+            if (newer.Length == commits.Length) return null;
+            commits = newer;
+            var (added, error) = await TryAddRange(remote, newer);
+            return error is null ? added : null;
+        }
     }
 
     //don't fail fast: if neither direction lands, the next sync sends the same commits and fails the same way

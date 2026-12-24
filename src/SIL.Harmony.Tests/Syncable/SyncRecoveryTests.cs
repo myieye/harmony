@@ -22,11 +22,16 @@ public class SyncRecoveryTests
 
     private static Commit CreateCommit(Guid clientId, DateTimeOffset dateTime, params IChange[] changes)
     {
+        return CreateCommit(clientId, new HybridDateTime(dateTime, 0), changes);
+    }
+
+    private static Commit CreateCommit(Guid clientId, HybridDateTime hybridDateTime, params IChange[] changes)
+    {
         var commitId = Guid.NewGuid();
         return new Commit(commitId)
         {
             ClientId = clientId,
-            HybridDateTime = new HybridDateTime(dateTime, 0),
+            HybridDateTime = hybridDateTime,
             ChangeEntities = changes.Select((change, index) => new ChangeEntity<IChange>
             {
                 Index = index,
@@ -158,6 +163,43 @@ public class SyncRecoveryTests
         return [create, edit, .. newer];
     }
 
+    public static IEnumerable<object[]> MissedCreates =>
+        from backends in SyncableTestHelpers.BackendPairData
+        from createdAt in new HybridDateTime[] { new(Date, 1), new(Date.AddTicks(1), 0), new(Date.AddSeconds(-5), 0) }
+        select (object[])[.. backends, createdAt];
+
+    private static async Task<Commit[]> SetUpCreateTheReceiverMissed(SyncableTestContext behind, SyncableTestContext ahead, HybridDateTime createdAt)
+    {
+        var client = Guid.NewGuid();
+        var wordId = Guid.NewGuid();
+        var head = SetWordCommit("head", client, Date);
+        var create = CreateCommit(client, createdAt, SetWord("word", wordId));
+        //fails on a side that didn't get the create
+        var edit = CreateCommit(client, Date.AddSeconds(1), new SetWordNoteChange(wordId, "note"));
+        await behind.Syncable.AddRangeFromSync([head]);
+        await ahead.Syncable.AddRangeFromSync([head, create, edit]);
+        return [head, create, edit];
+    }
+
+    /// <summary>an older version pushed the edit without its create, and a reader synced in between</summary>
+    [Fact]
+    public async Task Sync_ReaderRecovers_OnceTheWriterSendsTheMissingCreate()
+    {
+        await using var writer = await new DataModelSyncBackend().CreateAsync();
+        await using var reader = await new DataModelSyncBackend().CreateAsync();
+        await using var hub = await new JsonSyncableSyncBackend().CreateAsync();
+        await SetUpCreateTheReceiverMissed(behind: reader, ahead: writer, new HybridDateTime(Date, 1));
+        var commits = (await writer.Syncable.GetChanges(new([], []))).MissingFromClient;
+        await hub.Syncable.AddRangeFromSync([commits[0], commits[2]]);
+        var sync = () => reader.Syncable.SyncWith(hub.Syncable);
+        await sync.Should().ThrowExactlyAsync<NotSupportedException>();
+
+        await writer.Syncable.SyncWith(hub.Syncable);
+        await sync.Should().NotThrowAsync();
+
+        await ShouldHaveCommits(reader, commits);
+    }
+
     private static async Task Sync(SyncableTestContext local, SyncableTestContext remote, int times)
     {
         //only the end state is guaranteed; syncs before the last may throw
@@ -221,6 +263,28 @@ public class SyncRecoveryTests
             .Which.InnerExceptions.Should().HaveCount(2).And.AllBeOfType<NotSupportedException>();
     }
 
+    /// <summary>
+    /// a client whose clock was set back repeats its last time with a higher counter, and one with two clocks can fall
+    /// behind itself, so a commit made after a sync can be at or before the head the other side already reports
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(MissedCreates))]
+    public async Task Sync_DeliversACommitAtOrBeforeTheReceiversHead(ISyncableTestBackend localBackend, ISyncableTestBackend remoteBackend, HybridDateTime createdAt)
+    {
+        await using var local = await localBackend.CreateAsync();
+        await using var remote = await remoteBackend.CreateAsync();
+        var pushed = await SetUpCreateTheReceiverMissed(behind: remote, ahead: local, createdAt);
+        var pulled = await SetUpCreateTheReceiverMissed(behind: local, ahead: remote, createdAt);
+
+        await local.Syncable.SyncWith(remote.Syncable);
+
+        await ShouldHaveCommits(local, [.. pushed, .. pulled]);
+        await ShouldHaveCommits(remote, [.. pushed, .. pulled]);
+        var second = await local.Syncable.SyncWith(remote.Syncable);
+        second.MissingFromLocal.Should().BeEmpty();
+        second.MissingFromRemote.Should().BeEmpty();
+    }
+
     [Fact(Skip = "Known sync blocker: each side withholds a create the other needs, so both directions throw on every sync. Revisit when we know more about missing commits.")]
     public async Task Sync_RecoversWithinTwoSyncs_WhenBothWithholdCreatesForOtherClientsEdits()
     {
@@ -238,7 +302,7 @@ public class SyncRecoveryTests
         await ShouldHaveCommits(remote, commits);
     }
 
-    [Fact(Skip = "Known sync blocker: the side withholding the create is ahead on the shared client, so it only sends newer commits and the other side's push never changes that. Revisit when we know more about missing commits.")]
+    [Fact]
     public async Task Sync_RecoversWithinThreeSyncs_WhenTheSideWithholdingTheCreateIsAhead()
     {
         await using var local = await new DataModelSyncBackend().CreateAsync();

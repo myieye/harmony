@@ -55,18 +55,25 @@ public static class QueryHelpers
                 case SyncPlan.SendNothing:
                     break;
                 case SyncPlan.SendAll:
-                    await foreach (var commit in clientCommits.AsAsyncEnumerable())
-                        yield return commit;
-                    break;
                 case SyncPlan.SendAfterRemoteTimestamp:
-                    var after = DateTimeOffset.FromUnixTimeMilliseconds(remoteClientState!.MaxTimestamp);
-                    await foreach (var commit in clientCommits
-                                       .Where(c => c.HybridDateTime.DateTime > after)
-                                       .AsAsyncEnumerable())
+                    var (missing, newer) = await FindMissing(clientCommits, localClientState, remoteClientState, plan);
+                    if (missing is null)
                     {
-                        if (IsAfter(commit, remoteClientState.MaxTimestamp))
+                        await foreach (var commit in clientCommits.AsAsyncEnumerable())
+                            yield return commit;
+                        break;
+                    }
+
+                    //in chunks, because each id can become a query parameter
+                    foreach (var ids in missing.Chunk(500))
+                    {
+                        await foreach (var commit in clientCommits.Where(c => ids.Contains(c.Id)).AsAsyncEnumerable())
                             yield return commit;
                     }
+
+                    if (newer == 0) break;
+                    await foreach (var commit in NewerThanHead(clientCommits, remoteClientState!).AsAsyncEnumerable())
+                        yield return commit;
                     break;
             }
         }
@@ -146,9 +153,52 @@ public static class QueryHelpers
         }));
     }
 
-    //the db keeps sub-millisecond precision, so re-check against the millisecond value the remote reported
-    private static bool IsAfter(CommitBase commit, long afterMs) =>
-        commit.DateTime.ToUnixTimeMilliseconds() > afterMs;
+    //heads are whole milliseconds and commits aren't, so everything in the head's millisecond counts as up to the head
+    private static DateTimeOffset AfterHead(ClientState remote) =>
+        DateTimeOffset.FromUnixTimeMilliseconds(remote.MaxTimestamp + 1);
+
+    private static IQueryable<TCommit> NewerThanHead<TCommit>(IQueryable<TCommit> clientCommits, ClientState remote)
+        where TCommit : CommitBase
+    {
+        var afterHead = AfterHead(remote);
+        return clientCommits.Where(c => c.HybridDateTime.DateTime >= afterHead);
+    }
+
+    /// <returns>
+    /// The ids the remote lacks up to its head, null when it needs the whole history, and how many commits come after its head.
+    /// </returns>
+    private static async Task<(Guid[]? Missing, int Newer)> FindMissing<TCommit>(IQueryable<TCommit> clientCommits,
+        ClientState local,
+        ClientState? remote,
+        SyncPlan plan) where TCommit : CommitBase
+    {
+        if (remote is null) return (null, 0);
+        //a remote with the same head has nothing after it
+        if (plan is SyncPlan.SendAll)
+            return (MissingCommits.Find(local, remote, [], await Simplify(clientCommits)), 0);
+
+        var newer = await Simplify(NewerThanHead(clientCommits, remote));
+        if (!HasGapToRecover(local, remote, newer, plan)) return ([], newer.Length);
+        var afterHead = AfterHead(remote);
+        var older = await Simplify(clientCommits.Where(c => c.HybridDateTime.DateTime < afterHead));
+        return (MissingCommits.Find(local, remote, newer, older), newer.Length);
+    }
+
+    private static Task<SimpleCommit[]> Simplify<TCommit>(IQueryable<TCommit> commits) where TCommit : CommitBase =>
+        commits.Select(c => new SimpleCommit(c.ClientId, c.Id, c.HybridDateTime.DateTime)).ToArrayAsync();
+
+    private static SimpleCommit[] Simplify(CommitBase[] commits) =>
+        Array.ConvertAll(commits, c => new SimpleCommit(c.ClientId, c.Id, c.DateTime));
+
+    private static bool HasGapToRecover(ClientState local, ClientState remote, SimpleCommit[] newer, SyncPlan plan)
+    {
+        //PlanClients found and recorded this one
+        if (plan is SyncPlan.SendAll) return true;
+        if (!MissingCommits.HasGap(local, remote, newer)) return false;
+        using var activity = HarmonyActivitySource.Source.StartActivity(nameof(MissingCommits.HasGap));
+        if (activity is { IsAllDataRequested: true }) RecordRecovery(activity, local, remote, SyncPlan.SendAll);
+        return true;
+    }
 
     public static SortedSet<T> ToSortedSet<T>(this IEnumerable<T> queryable) where T : CommitBase
     {
@@ -178,11 +228,19 @@ public static class QueryHelpers
                 case SyncPlan.SendNothing:
                     break;
                 case SyncPlan.SendAll:
-                    foreach (var commit in clientCommits)
-                        yield return commit;
-                    break;
                 case SyncPlan.SendAfterRemoteTimestamp:
-                    foreach (var commit in clientCommits.Where(c => IsAfter(c, remoteClientState!.MaxTimestamp)))
+                    var ordered = clientCommits.ToArray();
+                    var newerCommits = plan is SyncPlan.SendAll ? [] : NewerThanHead(ordered.AsQueryable(), remoteClientState!).ToArray();
+                    var older = ordered[..^newerCommits.Length];
+                    var newer = Simplify(newerCommits);
+                    //null means the remote needs the whole history
+                    Guid[]? missing = [];
+                    if (remoteClientState is null) missing = null;
+                    else if (HasGapToRecover(localClientState, remoteClientState, newer, plan))
+                        missing = MissingCommits.Find(localClientState, remoteClientState, newer, Simplify(older));
+
+                    IEnumerable<TCommit> toSend = missing is null ? ordered : [.. older.IntersectBy(missing, c => c.Id), .. newerCommits];
+                    foreach (var commit in toSend)
                         yield return commit;
                     break;
             }
