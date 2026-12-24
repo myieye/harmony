@@ -59,20 +59,44 @@ public static class QueryHelpers
                         yield return commit;
                     break;
                 case SyncPlan.SendAfterRemoteTimestamp:
-                    var afterHead = AfterHead(remoteClientState!);
-                    var newerCommits = clientCommits.Where(c => c.HybridDateTime.DateTime >= afterHead);
-                    var newer = new ClientStateBuilder { ClientId = localClientState.ClientId };
-                    await foreach (var (_, commitId, dateTime) in newerCommits
-                                       .Select(c => new SimpleCommit(c.ClientId, c.Id, c.HybridDateTime.DateTime))
-                                       .AsAsyncEnumerable())
-                        newer.Add(commitId, dateTime);
-
-                    var hasGap = HasGap(localClientState, remoteClientState!, newer.Build());
+                    var newerCommits = NewerThanHead(clientCommits, remoteClientState!);
+                    var newer = await ReadClientState(newerCommits, localClientState.ClientId);
+                    var hasGap = HasGapToRecover(localClientState, remoteClientState!, newer);
                     await foreach (var commit in (hasGap ? clientCommits : newerCommits).AsAsyncEnumerable())
                         yield return commit;
                     break;
             }
         }
+    }
+
+    /// <summary>
+    /// How many commits <see cref="GetCommitsMissingFromRemote{TCommit,TChange}(IQueryable{TCommit},SyncState,SyncState,bool)"/>
+    /// returns for the same states, without loading them.
+    /// </summary>
+    public static async Task<int> CountCommitsMissingFromRemote(this IQueryable<CommitBase> commits,
+        SyncState localState,
+        SyncState remoteState)
+    {
+        commits = commits.AsNoTracking();
+        var count = 0;
+        foreach (var local in localState.ClientStates)
+        {
+            var remote = remoteState.GetClientState(local.ClientId);
+            switch (PlanFor(local, remote))
+            {
+                case SyncPlan.SendNothing:
+                    break;
+                case SyncPlan.SendAll:
+                    count += local.CommitCount;
+                    break;
+                case SyncPlan.SendAfterRemoteTimestamp:
+                    var clientCommits = commits.Where(c => c.ClientId == local.ClientId);
+                    var newer = await ReadClientState(NewerThanHead(clientCommits, remote!), local.ClientId);
+                    count += HasGap(local, remote!, newer) ? local.CommitCount : newer.CommitCount;
+                    break;
+            }
+        }
+        return count;
     }
 
     private enum SyncPlan
@@ -153,6 +177,23 @@ public static class QueryHelpers
     private static DateTimeOffset AfterHead(ClientState remote) =>
         DateTimeOffset.FromUnixTimeMilliseconds(remote.MaxTimestamp + 1);
 
+    private static IQueryable<TCommit> NewerThanHead<TCommit>(IQueryable<TCommit> clientCommits, ClientState remote)
+        where TCommit : CommitBase
+    {
+        var afterHead = AfterHead(remote);
+        return clientCommits.Where(c => c.HybridDateTime.DateTime >= afterHead);
+    }
+
+    private static async Task<ClientState> ReadClientState(IQueryable<CommitBase> clientCommits, Guid clientId)
+    {
+        var builder = new ClientStateBuilder { ClientId = clientId };
+        await foreach (var (_, commitId, dateTime) in clientCommits
+                           .Select(c => new SimpleCommit(c.ClientId, c.Id, c.HybridDateTime.DateTime))
+                           .AsAsyncEnumerable())
+            builder.Add(commitId, dateTime);
+        return builder.Build();
+    }
+
     /// <summary>
     /// A head doesn't prove the remote has everything before it: a client whose clock was set back, or that has two clocks,
     /// can still write a commit at or before a head it already sent. So the remote's count and hash have to match ours
@@ -162,9 +203,14 @@ public static class QueryHelpers
     {
         //an older peer reports nothing to compare
         if (remote.OnlyHasTimestamp) return false;
-        if (local.CommitCount - newerThanRemote.CommitCount == remote.CommitCount
+        return local.CommitCount - newerThanRemote.CommitCount != remote.CommitCount
             //XOR takes a commit back out of the hash
-            && (local.Hash ^ newerThanRemote.Hash) == remote.Hash) return false;
+            || (local.Hash ^ newerThanRemote.Hash) != remote.Hash;
+    }
+
+    private static bool HasGapToRecover(ClientState local, ClientState remote, ClientState newerThanRemote)
+    {
+        if (!HasGap(local, remote, newerThanRemote)) return false;
         using var activity = HarmonyActivitySource.Source.StartActivity(nameof(HasGap));
         if (activity is { IsAllDataRequested: true }) RecordRecovery(activity, local, remote, SyncPlan.SendAll);
         return true;
@@ -208,7 +254,7 @@ public static class QueryHelpers
                     foreach (var commit in newerCommits)
                         newer.Add(commit.Id, commit.DateTime);
 
-                    var hasGap = HasGap(localClientState, remoteClientState!, newer.Build());
+                    var hasGap = HasGapToRecover(localClientState, remoteClientState!, newer.Build());
                     foreach (var commit in hasGap ? clientCommits : newerCommits)
                         yield return commit;
                     break;
