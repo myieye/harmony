@@ -102,6 +102,78 @@ public class ProjectionOrderTests() : DataModelTestBase(configure: services => s
         wordTag.WordId.Should().Be(_newWord);
     }
 
+    /// <summary>no order of upserts can write this</summary>
+    [Fact]
+    public async Task TwoRowsCanSwapAUniqueValueInTheSameBatch()
+    {
+        var tag = Guid.NewGuid();
+        var first = Guid.NewGuid();
+        var second = Guid.NewGuid();
+        await WriteNextChange(SetWord(_oldWord, "old"));
+        await WriteNextChange(SetWord(_newWord, "new"));
+        await WriteNextChange(SetTag(tag, "tag"));
+        await WriteNextChange(TagWord(_oldWord, tag, first));
+        await WriteNextChange(TagWord(_newWord, tag, second));
+
+        await AddCommitsViaSync([
+            NextCommit(new MoveWordTagChange(first, _newWord)),
+            NextCommit(new MoveWordTagChange(second, _oldWord)),
+        ]);
+
+        var wordTags = await DbContext.Set<WordTag>().AsNoTracking().ToArrayAsync(TestContext.Current.CancellationToken);
+        wordTags.Select(t => (t.Id, t.WordId)).Should().BeEquivalentTo([(first, _newWord), (second, _oldWord)]);
+    }
+
+    /// <summary>tags have a unique text and word tags point at them, so rewriting them must not disturb the word tags</summary>
+    [Fact]
+    public async Task ReferencedRowsCanRotateAUniqueValueInTheSameBatch()
+    {
+        Guid[] tags = [Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()];
+        await WriteNextChange(SetWord(_oldWord, "word"));
+        await WriteNextChange([SetTag(tags[0], "a"), SetTag(tags[1], "b"), SetTag(tags[2], "c")]);
+        await WriteNextChange(tags.Select(tag => TagWord(_oldWord, tag)));
+
+        //through a free text, because SetTagChange deletes a tag whose text another one has at that moment
+        await AddCommitsViaSync([
+            NextCommit(SetTag(tags[0], "free")),
+            NextCommit(SetTag(tags[2], "a")),
+            NextCommit(SetTag(tags[1], "c")),
+            NextCommit(SetTag(tags[0], "b")),
+        ]);
+
+        var projected = await DbContext.Set<Tag>().AsNoTracking().ToArrayAsync(TestContext.Current.CancellationToken);
+        projected.Select(t => (t.Id, t.Text)).Should().BeEquivalentTo([(tags[0], "b"), (tags[1], "c"), (tags[2], "a")]);
+        (await DbContext.Set<WordTag>().CountAsync(TestContext.Current.CancellationToken)).Should().Be(3);
+    }
+
+    [Fact]
+    public async Task TwoRowsCanSwapAnAlternateKeyInTheSameBatch()
+    {
+        await using var model = new DataModelTestBase(configure: services => services.Configure<HarmonyConfig>(config =>
+            config.ObjectTypeListBuilder.ModelConfigurations.Add((builder, _) => builder.Entity<Word>().HasAlternateKey(w => w.Text))));
+        await model.WriteNextChange([SetWord(_oldWord, "a"), SetWord(_newWord, "b")]);
+
+        await model.AddCommitsViaSync([model.NextCommit(SetWord(_oldWord, "b"), SetWord(_newWord, "a"))]);
+
+        var words = await model.DbContext.Set<Word>().AsNoTracking().ToArrayAsync(TestContext.Current.CancellationToken);
+        words.Select(w => (w.Id, w.Text)).Should().BeEquivalentTo([(_oldWord, "b"), (_newWord, "a")]);
+    }
+
+    /// <summary>every projected table has a unique index on SnapshotId, but a new snapshot never takes over another's id</summary>
+    [Fact]
+    public async Task RowsWithoutUniqueValuesOfTheirOwnAreUpdatedInPlace()
+    {
+        await WriteNextChange([SetWord(_oldWord, "a"), SetWord(_newWord, "b")]);
+        await DbContext.Database.ExecuteSqlRawAsync(
+            "CREATE TRIGGER NoWordDeletes BEFORE DELETE ON Word BEGIN SELECT RAISE(ABORT, 'a live word was deleted'); END;",
+            TestContext.Current.CancellationToken);
+
+        await AddCommitsViaSync([NextCommit(SetWord(_oldWord, "b"), SetWord(_newWord, "a"))]);
+
+        (await ProjectedWord(_oldWord))!.Text.Should().Be("b");
+        (await ProjectedWord(_newWord))!.Text.Should().Be("a");
+    }
+
     [Fact]
     public async Task ARowLeftWithoutItsParentRollsBackTheBatch()
     {
