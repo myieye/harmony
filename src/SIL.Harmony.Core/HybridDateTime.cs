@@ -57,6 +57,10 @@ public record HybridDateTime : IComparable<HybridDateTime>
 
 public interface IHybridDateTimeProvider
 {
+    /// <summary>
+    /// A time after every time this provider knows. It has to be a whole microsecond, the finest that Postgres stores:
+    /// if a server there cut it, the author would order the commit by another time than everyone else.
+    /// </summary>
     HybridDateTime GetDateTime();
     void TakeLatestTime(IEnumerable<HybridDateTime> times);
 }
@@ -68,12 +72,15 @@ public class HybridDateTimeProvider(TimeProvider timeProvider, HybridDateTime la
 
     public HybridDateTime GetDateTime()
     {
-        var now = new HybridDateTime(timeProvider.GetUtcNow(), 0);
+        var now = new HybridDateTime(CutToMicrosecond(timeProvider.GetUtcNow()), 0);
         lock (_lockObject)
         {
             if (now <= lastDateTime)
             {
-                now = new HybridDateTime(lastDateTime.DateTime, lastDateTime.Counter + 1);
+                now = CutToMicrosecond(lastDateTime.DateTime) == lastDateTime.DateTime
+                    ? new HybridDateTime(lastDateTime.DateTime, lastDateTime.Counter + 1)
+                    //older versions stored finer times, so go on from the next whole microsecond
+                    : new HybridDateTime(CutToMicrosecond(lastDateTime.DateTime).AddMicroseconds(1), 0);
             }
 
             lastDateTime = now;
@@ -81,6 +88,9 @@ public class HybridDateTimeProvider(TimeProvider timeProvider, HybridDateTime la
 
         return now;
     }
+
+    private static DateTimeOffset CutToMicrosecond(DateTimeOffset dateTime) =>
+        dateTime.AddTicks(-(dateTime.Ticks % TimeSpan.TicksPerMicrosecond));
 
     public void TakeLatestTime(IEnumerable<HybridDateTime> times)
     {
