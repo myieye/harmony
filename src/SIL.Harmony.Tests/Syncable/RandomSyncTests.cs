@@ -88,6 +88,8 @@ public class RandomSyncTests
         TimeSpan[] skews = [.. clientIds.Select(_ => TimeSpan.FromSeconds(random.Next(-60, 60)))];
         var seedId = Guid.NewGuid();
         var words = new List<Guid>();
+        //a commit lost by everyone would still leave them all the same
+        var written = new HashSet<Guid>();
         try
         {
             if (sharedCommitId)
@@ -95,6 +97,7 @@ public class RandomSyncTests
                 var seedWord = Guid.NewGuid();
                 for (var i = 1; i < devices.Count; i++)
                     await devices[i].Syncable.AddRangeFromSync([NewCommit(clientIds[i], new HybridDateTime(Date.AddDays(-1), 0), new SetWordTextChange(seedWord, "seed"), seedId)]);
+                written.Add(seedId);
             }
 
             for (var step = 0; step < 60; step++)
@@ -125,7 +128,9 @@ public class RandomSyncTests
                 var now = new HybridDateTime(Date.AddSeconds(step) + skews[i], 0);
                 //what the provider does with a clock that is behind
                 if (newest is not null && newest.CompareTo(now) >= 0) now = new HybridDateTime(newest.DateTime, newest.Counter + 1);
-                await devices[i].Syncable.AddRangeFromSync([NewCommit(clientIds[i], now, change)]);
+                var commit = NewCommit(clientIds[i], now, change);
+                await devices[i].Syncable.AddRangeFromSync([commit]);
+                written.Add(commit.Id);
             }
 
             server.Unreliable = false;
@@ -144,6 +149,7 @@ public class RandomSyncTests
 
             //a device and the server can each lack the id under one client id
             server.Sent.Should().BeLessThanOrEqualTo(sharedCommitId ? 2 * devices.Count : 0);
+            server.Commits.Keys.Should().BeEquivalentTo(written);
             var expected = await State(devices[0]);
             foreach (var device in devices)
             {
