@@ -30,7 +30,7 @@ internal class SyncService(JsonSerializerOptions serializerOptions)
             missingFromRemote = Clone(missingFromRemote);
         }
         var pullTask = TryAddRange(localModel, missingFromLocal);
-        var pushTask = TryAddRange(remoteModel, missingFromRemote);
+        var pushTask = TryPush(remoteModel, missingFromRemote, remoteSyncState);
         var (pulled, pullError) = await pullTask;
         var (pushed, pushError) = await pushTask;
         ThrowIfAnyErrors([pullError, pushError]);
@@ -64,9 +64,24 @@ internal class SyncService(JsonSerializerOptions serializerOptions)
                 //cloning just to simulate the objects going over the wire
                 missingFromRemote = Clone(missingFromRemote);
             }
-            errors.Add((await TryAddRange(remote, missingFromRemote)).Error);
+            errors.Add((await TryPush(remote, missingFromRemote, remoteSyncState)).Error);
         }
         ThrowIfAnyErrors(errors);
+    }
+
+    /// <summary>
+    /// Commits up to the remote's head only repair a gap, and that can be a whole history. When the push fails because they are
+    /// refused, or too many for the connection, the new commits are sent without them so that edits still arrive.
+    /// </summary>
+    private static async Task<(Commit[] Added, Exception? Error)> TryPush(ISyncable remote, Commit[] commits, SyncState remoteState)
+    {
+        var push = await TryAddRange(remote, commits);
+        if (push.Error is null) return push;
+        Commit[] newCommits = [.. commits.Where(c => remoteState.GetClientState(c.ClientId) is not { } state
+                                                     || c.DateTime.ToUnixTimeMilliseconds() > state.MaxTimestamp)];
+        if (newCommits.Length == 0 || newCommits.Length == commits.Length) return push;
+        //the gap is still there, so the next sync tries again. One without new commits then reports the error
+        return await TryAddRange(remote, newCommits);
     }
 
     //don't fail fast: if neither direction lands, the next sync sends the same commits and fails the same way
