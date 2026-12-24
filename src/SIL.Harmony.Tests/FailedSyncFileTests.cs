@@ -5,7 +5,7 @@ using SIL.Harmony.Sample.Models;
 
 namespace SIL.Harmony.Tests;
 
-public class FailedSyncDumpTests : DataModelTestBase, IAsyncLifetime
+public class FailedSyncFileTests : DataModelTestBase, IAsyncLifetime
 {
     private readonly DirectoryInfo _dir = Directory.CreateTempSubdirectory("harmony-failed-sync-");
     private string DumpDir => Path.Join(_dir.FullName, "not", "created", "yet");
