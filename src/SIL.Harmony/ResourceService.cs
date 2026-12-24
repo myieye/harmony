@@ -121,7 +121,8 @@ public class ResourceService<TMetadata> where TMetadata : class
     }
 
     /// <summary>
-    /// upload every resource that is pending upload. A resource that fails doesn't stop the others, unless the server can't be reached.
+    /// upload every resource that is pending upload. A resource that fails doesn't stop the others,
+    /// unless the server can't be reached or a second one times out.
     /// </summary>
     /// <exception cref="AggregateException">more than one upload failed; a single error is thrown as is. The successful uploads are saved either way</exception>
     public async Task UploadPendingResources(Guid clientId, IRemoteResourceService<TMetadata> remoteResourceService, CommitMetadata? commitMetadata = null)
@@ -131,6 +132,8 @@ public class ResourceService<TMetadata> where TMetadata : class
         if (pendingUploads is []) return;
         var changes = new List<IChange>(pendingUploads.Length);
         var errors = new List<Exception>();
+        //so that files that always time out aren't always the ones it stops at
+        Random.Shared.Shuffle(pendingUploads);
         foreach (var resource in pendingUploads)
         {
             try
@@ -142,7 +145,8 @@ public class ResourceService<TMetadata> where TMetadata : class
             catch (Exception e)
             {
                 errors.Add(e);
-                if (IsServerUnreachable(e)) break;
+                //one timeout may be down to a big file, two mean a slow connection, and each takes as long as the client waits
+                if (IsServerUnreachable(e) || errors.Count(error => error is OperationCanceledException) == 2) break;
             }
         }
 

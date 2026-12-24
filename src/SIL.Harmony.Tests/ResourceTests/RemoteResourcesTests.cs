@@ -545,6 +545,30 @@ public class RemoteResourcesTests : DataModelTestBase
         (await _resourceService.ListResourcesPendingUpload()).Should().HaveCount(3);
     }
 
+    /// <summary>a timeout takes minutes, and apps upload files before they sync, so a slow connection must not wait for every file</summary>
+    [Fact]
+    public async Task UploadPendingResources_StopsAtTheSecondTimeout()
+    {
+        await SetupPendingFiles(5);
+        _remoteServiceMock.OnUpload = (_, _) => throw new TaskCanceledException("timed out", new TimeoutException());
+
+        await FluentActions.Awaiting(UploadPending).Should().ThrowExactlyAsync<AggregateException>();
+
+        _remoteServiceMock.UploadCallCount.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task UploadPendingResources_UploadsTheOthersInTheEnd_WhenSeveralFilesAlwaysTimeOut()
+    {
+        await SetupPendingFiles(6);
+        var tooBig = (await _resourceService.ListResourcesPendingUpload()).Take(3).Select(r => r.Id).ToHashSet();
+        _remoteServiceMock.OnUpload = (_, id) => tooBig.Contains(id) ? throw new TaskCanceledException("timed out") : Task.CompletedTask;
+
+        for (var sync = 0; sync < 100; sync++) await FluentActions.Awaiting(UploadPending).Should().ThrowAsync<Exception>();
+
+        (await _resourceService.ListResourcesPendingUpload()).Select(r => r.Id).Should().BeEquivalentTo(tooBig);
+    }
+
     [Fact]
     public async Task UploadPendingResources_ReportsEveryError_WhenSeveralFilesFail()
     {
