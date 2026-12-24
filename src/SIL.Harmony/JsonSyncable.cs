@@ -97,17 +97,20 @@ internal class JsonSyncable : ISyncable
 
     private FileInfo FileForClientId(Guid clientId)
     {
-        var path = Path.Join(_rootDir.FullName, $"{FilenamePrefix}{clientId}{FilenameExtension}");
-        return new FileInfo(path);
+        return new FileInfo(Path.Join(_rootDir.FullName, FileNameForClientId(clientId)));
     }
+
+    private static string FileNameForClientId(Guid clientId) => $"{FilenamePrefix}{clientId}{FilenameExtension}";
 
     /// <summary>
     /// False for a stray file, like the "client_{id} (1).jsonl" that copy tools and cloud folders make when both sides changed.
-    /// It can hold commits that no other file has, so it's read too, but never written.
+    /// It can hold commits that no other file has, so it's read too, but never written. An id in upper case is stray too:
+    /// where file names are case-sensitive, that's another file than the one <see cref="FileForClientId"/> writes.
     /// </summary>
     private static bool IsNamedForAClient(FileInfo file)
     {
-        return Guid.TryParseExact(file.Name[FilenamePrefix.Length..^FilenameExtension.Length], "D", out _);
+        return Guid.TryParseExact(file.Name[FilenamePrefix.Length..^FilenameExtension.Length], "D", out var clientId)
+            && file.Name == FileNameForClientId(clientId);
     }
 
     private static SimpleCommit ToSimpleCommit(Commit commit) => new(commit.ClientId, commit.Id, commit.DateTime);
