@@ -105,6 +105,28 @@ public sealed class JsonSyncableStrayFileTests : IAsyncDisposable
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task EveryDeviceReadsTheSameVersionOfACommitThatDiffersBetweenFiles(bool hasOriginal)
+    {
+        var inOriginal = MakeCommit(0);
+        var inFirstCopy = Line(inOriginal).Replace("word 0", "first copy");
+        var inSecondCopy = Line(inOriginal).Replace("word 0", "second copy");
+        //written in the opposite order of their names, because a folder can list its files in any order
+        File.WriteAllText(CopyPath(" (2)"), inSecondCopy + "\n");
+        File.WriteAllText(CopyPath(" (1)"), inFirstCopy + "\n");
+        if (hasOriginal) File.WriteAllText(OriginalPath(), Lines(inOriginal));
+        var expected = hasOriginal ? Line(inOriginal) : inFirstCopy;
+
+        (await _folder.GetChanges(NoCommits)).MissingFromClient.Select(Line).Should().Equal(expected);
+
+        var next = MakeCommit(1);
+        await _folder.AddRangeFromSync([next]);
+        File.ReadAllLines(OriginalPath()).Should().Equal(expected, Line(next));
+        (await _folder.GetChanges(NoCommits)).MissingFromClient.Select(Line).Should().BeEquivalentTo([expected, Line(next)]);
+    }
+
+    [Theory]
     [InlineData("client_.jsonl")]
     [InlineData("client_backup.jsonl")]
     [InlineData("client_00000000-0000-0000-0000-000000000001.jsonl")]
@@ -205,6 +227,25 @@ public sealed class JsonSyncableStrayFileTests : IAsyncDisposable
         //whoever tidies up the copy loses nothing, and versions that can't read a copy have everything again
         File.Delete(CopyPath());
         await FolderShouldHold(shared, onlyInCopy, next, otherClientsInCopy);
+    }
+
+    [Theory]
+    [InlineData("D")]
+    [InlineData("N")]
+    [InlineData("B")]
+    public async Task WritingSavesTheCommitsOfAClientFileWithAnOddlyWrittenId(string format)
+    {
+        var onlyInOddFile = MakeCommit(0);
+        var oddPath = PathOf($"client_{_clientId.ToString(format).ToUpperInvariant()}.jsonl");
+        File.WriteAllText(oddPath, Lines(onlyInOddFile));
+
+        var next = MakeCommit(1);
+        (await _folder.AddRangeFromSync([next])).Should().Equal(next);
+        await FolderShouldHold(onlyInOddFile, next);
+
+        //where file names ignore case, the upper-case name can be the client's own file
+        if (!File.ReadAllText(oddPath).Contains(Line(next))) File.Delete(oddPath);
+        await FolderShouldHold(onlyInOddFile, next);
     }
 
     [Fact]
