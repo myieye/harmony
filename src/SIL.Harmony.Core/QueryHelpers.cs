@@ -56,7 +56,7 @@ public static class QueryHelpers
                     break;
                 case SyncPlan.SendAll:
                 case SyncPlan.SendAfterRemoteTimestamp:
-                    var (missing, newer) = await FindMissing(clientCommits, localClientState, remoteClientState, plan);
+                    var (missing, newer) = await FindMissing(clientCommits, localClientState, remoteClientState, plan, record: true);
                     if (missing is null)
                     {
                         await foreach (var commit in clientCommits.AsAsyncEnumerable())
@@ -77,6 +77,29 @@ public static class QueryHelpers
                     break;
             }
         }
+    }
+
+    /// <summary>
+    /// How many commits <see cref="GetCommitsMissingFromRemote{TCommit,TChange}(IQueryable{TCommit},SyncState,SyncState,bool)"/>
+    /// returns for the same states, without loading them.
+    /// </summary>
+    public static async Task<int> CountCommitsMissingFromRemote(this IQueryable<CommitBase> commits,
+        SyncState localState,
+        SyncState remoteState)
+    {
+        commits = commits.AsNoTracking();
+        var count = 0;
+        foreach (var local in localState.ClientStates)
+        {
+            var remote = remoteState.GetClientState(local.ClientId);
+            var plan = PlanFor(local, remote);
+            if (plan is SyncPlan.SendNothing) continue;
+            var clientCommits = commits.Where(c => c.ClientId == local.ClientId).DefaultOrder();
+            //nothing is sent, so nothing is recorded as a recovery
+            var (missing, newer) = await FindMissing(clientCommits, local, remote, plan, record: false);
+            count += missing is null ? local.CommitCount : missing.Length + newer;
+        }
+        return count;
     }
 
     private enum SyncPlan
@@ -170,7 +193,8 @@ public static class QueryHelpers
     private static async Task<(Guid[]? Missing, int Newer)> FindMissing<TCommit>(IQueryable<TCommit> clientCommits,
         ClientState local,
         ClientState? remote,
-        SyncPlan plan) where TCommit : CommitBase
+        SyncPlan plan,
+        bool record) where TCommit : CommitBase
     {
         if (remote is null) return (null, 0);
         //a remote with the same head has nothing after it
@@ -178,7 +202,7 @@ public static class QueryHelpers
             return (MissingCommits.Find(local, remote, [], await Simplify(clientCommits)), 0);
 
         var newer = await Simplify(NewerThanHead(clientCommits, remote));
-        if (!HasGapToRecover(local, remote, newer, plan)) return ([], newer.Length);
+        if (!HasGapToRecover(local, remote, newer, plan, record)) return ([], newer.Length);
         var afterHead = AfterHead(remote);
         var older = await Simplify(clientCommits.Where(c => c.HybridDateTime.DateTime < afterHead));
         return (MissingCommits.Find(local, remote, newer, older), newer.Length);
@@ -190,11 +214,12 @@ public static class QueryHelpers
     private static SimpleCommit[] Simplify(CommitBase[] commits) =>
         Array.ConvertAll(commits, c => new SimpleCommit(c.ClientId, c.Id, c.DateTime));
 
-    private static bool HasGapToRecover(ClientState local, ClientState remote, SimpleCommit[] newer, SyncPlan plan)
+    private static bool HasGapToRecover(ClientState local, ClientState remote, SimpleCommit[] newer, SyncPlan plan, bool record = true)
     {
         //PlanClients found and recorded this one
         if (plan is SyncPlan.SendAll) return true;
         if (!MissingCommits.HasGap(local, remote, newer)) return false;
+        if (!record) return true;
         using var activity = HarmonyActivitySource.Source.StartActivity(nameof(MissingCommits.HasGap));
         if (activity is { IsAllDataRequested: true }) RecordRecovery(activity, local, remote, SyncPlan.SendAll);
         return true;
