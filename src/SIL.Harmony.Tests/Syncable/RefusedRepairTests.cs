@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Sample.Changes;
 
@@ -52,5 +53,40 @@ public class RefusedRepairTests
         (await remote.Syncable.GetChanges(new([], []))).MissingFromClient.Select(c => c.Id).Should().BeEquivalentTo([head.Id, edit.Id]);
         //nothing new to send, so the failure is the result of the sync
         await sync.Should().ThrowExactlyAsync<HttpRequestException>();
+    }
+
+    /// <summary>that sync reports success, so the trace is the only place the failure shows</summary>
+    [Fact]
+    public async Task ARepairThatFailedIsTraced_WhenTheEditsArrive()
+    {
+        using var testSource = new ActivitySource(nameof(RefusedRepairTests));
+        List<Activity> stopped = [];
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = source => source.Name is HarmonyActivitySource.ActivitySourceName or nameof(RefusedRepairTests),
+            Sample = (ref _) => ActivitySamplingResult.AllData,
+            ActivityStopped = activity => { lock (stopped) stopped.Add(activity); }
+        };
+        ActivitySource.AddActivityListener(listener);
+        await using var local = await new DataModelSyncBackend().CreateAsync();
+        await using var remote = await new JsonSyncableSyncBackend().CreateAsync();
+        var clientId = Guid.NewGuid();
+        var head = NewCommit(clientId, Date);
+        var refused = NewCommit(clientId, Date.AddSeconds(-1));
+        await remote.Syncable.AddRangeFromSync([head]);
+        await local.Syncable.AddRangeFromSync([refused, head, NewCommit(clientId, Date.AddSeconds(1))]);
+
+        //other tests run at the same time, the trace id tells this sync from theirs
+        ActivityTraceId traceId;
+        using (var sync = testSource.StartActivity("sync"))
+        {
+            traceId = sync!.TraceId;
+            await local.Syncable.SyncWith(new RefusingSyncable(remote.Syncable, refused.Id));
+        }
+
+        Activity[] mine;
+        lock (stopped) mine = [.. stopped.Where(a => a.TraceId == traceId)];
+        var failure = mine.SelectMany(a => a.Events).Should().ContainSingle(e => e.Name == "exception").Subject;
+        failure.Tags.Should().Contain(new KeyValuePair<string, object?>("exception.type", typeof(HttpRequestException).FullName));
     }
 }

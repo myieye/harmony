@@ -80,7 +80,10 @@ internal class SyncService(JsonSerializerOptions serializerOptions)
         Commit[] newCommits = [.. commits.Where(c => remoteState.GetClientState(c.ClientId) is not { } state
                                                      || c.DateTime.ToUnixTimeMilliseconds() > state.MaxTimestamp)];
         if (newCommits.Length == 0 || newCommits.Length == commits.Length) return push;
-        //the gap is still there, so the next sync tries again. One without new commits then reports the error
+        //the gap is still there, so the next sync tries again. One without new commits then reports the error,
+        //this one doesn't when the new commits arrive, so the failure is traced
+        using var activity = HarmonyActivitySource.Source.StartActivity(nameof(TryPush));
+        activity?.AddException(push.Error);
         return await TryAddRange(remote, newCommits);
     }
 
