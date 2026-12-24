@@ -87,7 +87,7 @@ public class RepositoryTests : IAsyncLifetime
     {
         var expectedDateTime = new HybridDateTime(new DateTime(2000, 1, 1), 0);
         await _repository.AddCommit(Commit(Guid.NewGuid(), expectedDateTime));
-        _repository.GetLatestDateTime().Should().Be(expectedDateTime);
+        (await _repository.GetLatestDateTimeAsync()).Should().Be(expectedDateTime);
     }
 
     [Fact]
@@ -99,7 +99,7 @@ public class RepositoryTests : IAsyncLifetime
             Commit(Guid.NewGuid(), commit1Time),
             Commit(Guid.NewGuid(), commit2Time),
         ]);
-        _repository.GetLatestDateTime().Should().Be(commit2Time);
+        (await _repository.GetLatestDateTimeAsync()).Should().Be(commit2Time);
     }
 
     [Fact]
@@ -111,7 +111,7 @@ public class RepositoryTests : IAsyncLifetime
             Commit(Guid.NewGuid(), commit1Time),
             Commit(Guid.NewGuid(), commit2Time),
         ]);
-        _repository.GetLatestDateTime().Should().Be(commit2Time);
+        (await _repository.GetLatestDateTimeAsync()).Should().Be(commit2Time);
     }
 
     [Fact]

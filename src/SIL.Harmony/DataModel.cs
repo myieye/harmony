@@ -67,16 +67,19 @@ public class DataModel : ISyncable, IAsyncDisposable
         Func<CommitMetadata?> commitMetadata,
         int changesPerCommitMax = 100)
     {
-        await using var repo = await _crdtRepositoryFactory.CreateRepository();
-        var commits = changes
+        //the caller's code runs before the lock, which it would deadlock on if it used this DataModel
+        var chunks = changes
             .Chunk(changesPerCommitMax)
-            .Select(chunk => NewCommit(clientId, commitMetadata(), chunk))
+            .Select(chunk => (Changes: chunk, Metadata: commitMetadata()))
             .ToArray();
-        if (commits is []) return;
+        if (chunks is []) return;
+        await using var repo = await _crdtRepositoryFactory.CreateRepository();
         using var locked = await repo.Lock();
         repo.ClearChangeTracker();
 
         await using var transaction = await repo.BeginTransactionAsync();
+        await TakeStoredTime(repo);
+        var commits = chunks.Select(chunk => NewCommit(clientId, chunk.Metadata, chunk.Changes)).ToArray();
         var replayWindow = await repo.AddCommits(commits);
         await UpdateSnapshots(repo, replayWindow, ReplayPolicy.StrictFor(commits));
         await transaction.CommitAsync();
@@ -88,9 +91,29 @@ public class DataModel : ISyncable, IAsyncDisposable
         IEnumerable<IChange> changes,
         CommitMetadata? commitMetadata = null)
     {
-        var commit = NewCommit(clientId, commitMetadata, changes);
-        await Add(commit);
+        //the caller's code runs before the lock, which it would deadlock on if it used this DataModel
+        var changeList = changes.ToArray();
+        await using var repo = await _crdtRepositoryFactory.CreateRepository();
+        using var locked = await repo.Lock();
+        repo.ClearChangeTracker();
+
+        await using var transaction = repo.IsInTransaction ? null : await repo.BeginTransactionAsync();
+        await TakeStoredTime(repo);
+        var commit = NewCommit(clientId, commitMetadata, changeList);
+        var replayWindow = await repo.AddCommit(commit);
+        await UpdateSnapshots(repo, replayWindow, ReplayPolicy.StrictFor([commit]));
+
+        if (transaction is not null) await transaction.CommitAsync();
         return commit;
+    }
+
+    /// <summary>
+    /// Moves the clock past every stored commit, because the clock only knows the commits its own scope wrote or synced.
+    /// Needs the lock and an open transaction, so no commit can be stored between this and the caller's.
+    /// </summary>
+    private async Task TakeStoredTime(CrdtRepository repo)
+    {
+        if (await repo.GetLatestDateTimeAsync() is { } latest) _timeProvider.TakeLatestTime([latest]);
     }
 
     private Commit NewCommit(Guid clientId, CommitMetadata? commitMetadata, IEnumerable<IChange> changes)
@@ -103,20 +126,6 @@ public class DataModel : ISyncable, IAsyncDisposable
         };
         commit.ChangeEntities.AddRange(changes.Select((c, i) => ToChangeEntity(c, i, commit.Id, _crdtConfig.Value)));
         return commit;
-    }
-
-    private async Task Add(Commit commit)
-    {
-        await using var repo = await _crdtRepositoryFactory.CreateRepository();
-        using var locked = await repo.Lock();
-        if (await repo.HasCommit(commit.Id)) return;
-        repo.ClearChangeTracker();
-
-        await using var transaction = repo.IsInTransaction ? null : await repo.BeginTransactionAsync();
-        var replayWindow = await repo.AddCommit(commit);
-        await UpdateSnapshots(repo, replayWindow, ReplayPolicy.StrictFor([commit]));
-
-        if (transaction is not null) await transaction.CommitAsync();
     }
 
     internal static ChangeEntity<IChange> ToChangeEntity(IChange change, int index, Guid commitId, HarmonyConfig config)

@@ -134,11 +134,6 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
     public bool IsInTransaction => _dbContext.Database.CurrentTransaction is not null;
 
 
-    public async Task<bool> HasCommit(Guid commitId)
-    {
-        return await Commits.AnyAsync(c => c.Id == commitId);
-    }
-
     public async Task<(Commit? oldestChange, Commit[] newCommits)> FilterExistingCommits(ICollection<Commit> commits)
     {
         Commit? oldestChange = null;
@@ -510,14 +505,16 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
         return await ReplayWindowFrom(newCommits.MinBy(c => c.CompareKey)!);
     }
 
-    public HybridDateTime? GetLatestDateTime()
-    {
-        return Commits
-            .DefaultOrderDescending()
-            .AsNoTracking()
-            .Select(c => c.HybridDateTime)
-            .FirstOrDefault();
-    }
+    private IQueryable<HybridDateTime> DateTimesDescending => Commits
+        .DefaultOrderDescending()
+        .AsNoTracking()
+        .Select(c => c.HybridDateTime);
+
+    /// <summary>the time of the newest commit, null when there are none</summary>
+    public HybridDateTime? GetLatestDateTime() => DateTimesDescending.FirstOrDefault();
+
+    /// <inheritdoc cref="GetLatestDateTime"/>
+    public Task<HybridDateTime?> GetLatestDateTimeAsync() => DateTimesDescending.FirstOrDefaultAsync();
 
 
     private DbSet<LocalStateEntry> LocalState => _dbContext.Set<LocalStateEntry>();
