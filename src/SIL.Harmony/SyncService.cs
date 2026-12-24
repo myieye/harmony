@@ -78,11 +78,20 @@ internal class SyncService(JsonSerializerOptions serializerOptions)
     {
         var push = await TryAddRange(remote, commits);
         if (push.Error is null) return push;
-        //a clock that was set back repeats the head's time, so an edit can be in the head's millisecond
-        Commit[] newCommits = [.. commits.Where(c => remoteState.GetClientState(c.ClientId) is not { } state
-                                                     || c.DateTime.ToUnixTimeMilliseconds() >= state.MaxTimestamp)];
-        if (newCommits.Length == commits.Length) return push;
-        return ((await TryAddRange(remote, newCommits)).Added, push.Error);
+        //a clock that was set back repeats the head's time, so an edit can be in the head's millisecond, but so can a refused repair
+        var newCommits = await TryPushNewer((time, head) => time >= head) ?? await TryPushNewer((time, head) => time > head);
+        return (newCommits ?? [], push.Error);
+
+        async Task<Commit[]?> TryPushNewer(Func<long, long, bool> isNewer)
+        {
+            Commit[] newer = [.. commits.Where(c => remoteState.GetClientState(c.ClientId) is not { } state
+                                                    || isNewer(c.DateTime.ToUnixTimeMilliseconds(), state.MaxTimestamp))];
+            //the same commits would fail again
+            if (newer.Length == commits.Length) return null;
+            commits = newer;
+            var (added, error) = await TryAddRange(remote, newer);
+            return error is null ? added : null;
+        }
     }
 
     //don't fail fast: if neither direction lands, the next sync sends the same commits and fails the same way
