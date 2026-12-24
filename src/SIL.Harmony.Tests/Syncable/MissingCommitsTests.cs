@@ -92,6 +92,21 @@ public class MissingCommitsTests : DataModelTestBase
             .Should().BeEquivalentTo(withDuplicates);
     }
 
+    /// <summary>
+    /// the pairs cancel out of both hashes, so the difference looks like one commit. Sending only that one would make the
+    /// two states equal for good, while each side still lacks the other's pair
+    /// </summary>
+    [Fact]
+    public async Task SendsEverything_WhenBothSidesStoredADifferentCommitTwice()
+    {
+        var commits = NewCommits(4);
+        Commit[] local = [commits[0], commits[0], commits[1], commits[3]];
+        Commit[] remote = [commits[2], commits[2], commits[3]];
+
+        local.GetCommitsMissingFromRemote<Commit, IChange>(await StateOf(local), await StateOf(remote))
+            .Should().BeEquivalentTo(local);
+    }
+
     [Fact]
     public async Task ACommitStoredAfterTheStateWasRead_IsNotAGap()
     {
