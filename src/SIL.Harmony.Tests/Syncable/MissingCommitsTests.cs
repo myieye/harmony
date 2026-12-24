@@ -80,6 +80,18 @@ public class MissingCommitsTests : DataModelTestBase
         (await Sent(commits, await StateOf(remote))).Should().Equal(commits.Select(c => c.Id));
     }
 
+    /// <summary>a file can hold a commit twice, and then the hash is the same without either</summary>
+    [Fact]
+    public async Task SendsEverything_WhenACommitStoredTwiceHidesWhichIsMissing()
+    {
+        var commits = NewCommits(4);
+        Commit[] withDuplicates = [commits[0], commits[0], commits[1], commits[1], commits[2], commits[3]];
+        Commit[] remote = [commits[0], commits[0], commits[2], commits[3]];
+
+        withDuplicates.GetCommitsMissingFromRemote<Commit, IChange>(await StateOf(withDuplicates), await StateOf(remote))
+            .Should().BeEquivalentTo(withDuplicates);
+    }
+
     [Fact]
     public async Task ACommitStoredAfterTheStateWasRead_IsNotAGap()
     {
