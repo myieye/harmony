@@ -83,7 +83,7 @@ internal class SyncService(JsonSerializerOptions serializerOptions)
         }
     }
 
-    private static void ThrowIfAnyErrors(IEnumerable<Exception?> errors)
+    internal static void ThrowIfAnyErrors(IEnumerable<Exception?> errors)
     {
         Exception[] thrown = [.. errors.OfType<Exception>()];
         if (thrown.Length == 1) ExceptionDispatchInfo.Throw(thrown[0]);

@@ -1,3 +1,4 @@
+using System.Net;
 using System.Runtime.CompilerServices;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -446,7 +447,7 @@ public class RemoteResourcesTests : DataModelTestBase
         await SetupLocalFile("durability1", "durability1");
         await SetupLocalFile("durability2", "durability2");
         (await _resourceService.ListResourcesPendingUpload()).Should().HaveCount(2);
-        //fail the second upload; the first must still be persisted by the finally block
+        //fail the second upload; the first must still be persisted
         _remoteServiceMock.ThrowOnUploadCall(2);
 
         await FluentActions.Awaiting(() => _resourceService.UploadPendingResources(_localClientId, _remoteServiceMock))
@@ -457,17 +458,18 @@ public class RemoteResourcesTests : DataModelTestBase
     }
 
     [Fact]
-    public async Task UploadPendingResources_WritesNoCommit_WhenTheFirstUploadThrows()
+    public async Task UploadPendingResources_WritesNoCommit_WhenEveryUploadThrows()
     {
-        await SetupLocalFile("firstFails1", "firstFails1");
-        await SetupLocalFile("firstFails2", "firstFails2");
+        await SetupLocalFile("allFail1", "allFail1");
+        await SetupLocalFile("allFail2", "allFail2");
         var commitsBefore = DbContext.Commits.Count();
-        _remoteServiceMock.ThrowOnUploadCall(1);
+        //every upload has to fail: one that fails no longer stops the next
+        _remoteServiceMock.OnUpload = (call, _) => throw new Exception($"upload {call} failed");
 
         await FluentActions.Awaiting(() => _resourceService.UploadPendingResources(_localClientId, _remoteServiceMock))
             .Should().ThrowAsync<Exception>();
 
-        DbContext.Commits.Count().Should().Be(commitsBefore, "a failed first upload has nothing to record, so no empty commit");
+        DbContext.Commits.Count().Should().Be(commitsBefore, "there is nothing to record, so no empty commit");
         (await _resourceService.ListResourcesPendingUpload()).Should().HaveCount(2);
     }
 
@@ -487,6 +489,130 @@ public class RemoteResourcesTests : DataModelTestBase
             .ToArrayAsync(TestContext.Current.CancellationToken);
         newCommits.Should().ContainSingle().Which.ChangeEntities.Should().ContainSingle()
             .Which.Change.Should().BeOfType<RemoteResourceUploadedChange<MediaMetadata>>();
+    }
+
+    private async Task SetupPendingFiles(int count, [CallerMemberName] string fileName = "")
+    {
+        for (var i = 1; i <= count; i++) await SetupLocalFile($"contents {i}", $"{fileName}{i}");
+    }
+
+    private Task UploadPending() => _resourceService.UploadPendingResources(_localClientId, _remoteServiceMock);
+
+    public static TheoryData<Exception> SingleFileErrors =>
+    [
+        new FileNotFoundException("missing"),
+        new HttpRequestException("too large", null, HttpStatusCode.RequestEntityTooLarge),
+        new HttpRequestException("server error", null, HttpStatusCode.InternalServerError),
+        //what HttpClient throws when it can't read the file while sending it
+        new HttpRequestException("Error while copying content to a stream.", new IOException("read failed")),
+        new TaskCanceledException("timed out", new TimeoutException()),
+    ];
+
+    [Theory]
+    [MemberData(nameof(SingleFileErrors), DisableDiscoveryEnumeration = true)]
+    public async Task UploadPendingResources_UploadsTheOthers_WhenOneFileFails(Exception error)
+    {
+        await SetupPendingFiles(4, $"OneFileFails-{error.Message}");
+        var commitsBefore = await DbContext.Commits.Select(c => c.Id).ToArrayAsync(TestContext.Current.CancellationToken);
+        _remoteServiceMock.OnUpload = (call, _) => call == 1 ? throw error : Task.CompletedTask;
+
+        (await FluentActions.Awaiting(UploadPending).Should().ThrowAsync<Exception>()).Which.Should().BeSameAs(error);
+
+        _remoteServiceMock.UploadCallCount.Should().Be(4);
+        (await _resourceService.ListResourcesPendingUpload()).Should().ContainSingle();
+        var newCommits = await DbContext.Commits.Include(c => c.ChangeEntities)
+            .Where(c => !commitsBefore.Contains(c.Id))
+            .ToArrayAsync(TestContext.Current.CancellationToken);
+        newCommits.Should().ContainSingle().Which.ChangeEntities.Should().HaveCount(3);
+    }
+
+    [Theory]
+    [InlineData(HttpRequestError.NameResolutionError, false)]
+    [InlineData(HttpRequestError.ConnectionError, false)]
+    [InlineData(HttpRequestError.SecureConnectionError, false)]
+    //HTTP client libraries wrap the error
+    [InlineData(HttpRequestError.ConnectionError, true)]
+    public async Task UploadPendingResources_StopsButKeepsEarlierUploads_WhenTheServerIsUnreachable(HttpRequestError kind, bool wrapped)
+    {
+        await SetupPendingFiles(4, $"Unreachable{kind}{wrapped}");
+        Exception error = new HttpRequestException(kind, "unreachable");
+        if (wrapped) error = new InvalidOperationException("request failed", error);
+        _remoteServiceMock.OnUpload = (call, _) => call == 2 ? throw error : Task.CompletedTask;
+
+        (await FluentActions.Awaiting(UploadPending).Should().ThrowAsync<Exception>()).Which.Should().BeSameAs(error);
+
+        _remoteServiceMock.UploadCallCount.Should().Be(2);
+        (await _resourceService.ListResourcesPendingUpload()).Should().HaveCount(3);
+    }
+
+    /// <summary>a timeout takes minutes, and apps upload files before they sync, so a slow connection must not wait for every file</summary>
+    [Fact]
+    public async Task UploadPendingResources_StopsAtTheSecondTimeout()
+    {
+        await SetupPendingFiles(5);
+        _remoteServiceMock.OnUpload = (_, _) => throw new TaskCanceledException("timed out", new TimeoutException());
+
+        await FluentActions.Awaiting(UploadPending).Should().ThrowExactlyAsync<AggregateException>();
+
+        _remoteServiceMock.UploadCallCount.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task UploadPendingResources_UploadsTheOthersInTheEnd_WhenSeveralFilesAlwaysTimeOut()
+    {
+        await SetupPendingFiles(6);
+        var tooBig = (await _resourceService.ListResourcesPendingUpload()).Take(3).Select(r => r.Id).ToHashSet();
+        _remoteServiceMock.OnUpload = (_, id) => tooBig.Contains(id) ? throw new TaskCanceledException("timed out") : Task.CompletedTask;
+
+        for (var sync = 0; sync < 100; sync++) await FluentActions.Awaiting(UploadPending).Should().ThrowAsync<Exception>();
+
+        (await _resourceService.ListResourcesPendingUpload()).Select(r => r.Id).Should().BeEquivalentTo(tooBig);
+    }
+
+    [Fact]
+    public async Task UploadPendingResources_ReportsEveryError_WhenSeveralFilesFail()
+    {
+        await SetupPendingFiles(3);
+        _remoteServiceMock.OnUpload = (call, _) => call == 2 ? Task.CompletedTask : throw new IOException($"upload {call}");
+
+        (await FluentActions.Awaiting(UploadPending).Should().ThrowExactlyAsync<AggregateException>())
+            .Which.InnerExceptions.Select(e => e.Message).Should().Equal("upload 1", "upload 3");
+
+        (await _resourceService.ListResourcesPendingUpload()).Should().HaveCount(2);
+    }
+
+    [Fact]
+    public async Task UploadPendingResources_ReportsTheUploadError_WhenSavingTheOthersFailsToo()
+    {
+        await SetupPendingFiles(2);
+        _remoteServiceMock.OnUpload = (call, resourceId) =>
+        {
+            if (call == 1) throw new IOException("upload 1");
+            //the change recording the upload is an edit, so without the resource it can't be saved
+            return DbContext.Snapshots.Where(s => s.EntityId == resourceId).ExecuteDeleteAsync();
+        };
+
+        (await FluentActions.Awaiting(UploadPending).Should().ThrowExactlyAsync<AggregateException>())
+            .Which.InnerExceptions.Should().HaveCount(2).And.ContainSingle(e => e.Message == "upload 1");
+    }
+
+    [Fact]
+    public async Task UploadPendingResources_SavesTheOthers_WhenAResourceIsDeletedMeanwhile()
+    {
+        await SetupPendingFiles(2);
+        var deleted = Guid.Empty;
+        _remoteServiceMock.OnUpload = async (call, resourceId) =>
+        {
+            if (call != 1) return;
+            deleted = resourceId;
+            await _resourceService.DeleteResource(_localClientId, resourceId);
+        };
+
+        await UploadPending();
+
+        (await _resourceService.ListResourcesPendingUpload()).Should().BeEmpty();
+        (await DataModel.GetLatest<RemoteResource<MediaMetadata>>(deleted))!.DeletedAt.Should().NotBeNull();
+        (await _resourceService.AllResources()).Should().ContainSingle().Which.Remote.Should().BeTrue();
     }
 
     [Fact]

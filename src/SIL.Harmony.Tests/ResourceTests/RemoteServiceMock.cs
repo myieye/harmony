@@ -39,10 +39,18 @@ public class RemoteServiceMock : IRemoteResourceService<MediaMetadata>
     /// </summary>
     public void ThrowOnUploadCall(int callNumber) => _throwOnUploadCall = callNumber;
 
+    /// <summary>
+    /// Runs at the start of each <see cref="UploadResource"/> with the 1-based call number and the resource id.
+    /// </summary>
+    public Func<int, Guid, Task>? OnUpload { get; set; }
+
+    public int UploadCallCount => _uploadCallCount;
+
     public async Task<UploadResult<MediaMetadata>> UploadResource(Guid resourceId, string localPath, MediaMetadata? metadata = null)
     {
         await Task.Yield();//yield back to the scheduler to emulate how exceptions are thrown
         _uploadCallCount++;
+        if (OnUpload is not null) await OnUpload(_uploadCallCount, resourceId);
         if (_throwOnUploadCall == _uploadCallCount)
             throw new Exception($"Simulated upload failure on call {_uploadCallCount}");
         if (_throwOnUpload.TryPeek(out var throwOnUpload))
