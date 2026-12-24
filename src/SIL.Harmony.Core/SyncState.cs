@@ -57,7 +57,6 @@ public record ClientState(Guid ClientId, long MaxTimestamp, int CommitCount, ulo
 public class ClientStateBuilder
 {
     public Guid ClientId { get; init; }
-    private readonly byte[] _commitIdBytes = new byte[16];
     private long _timestamp;
     private int _count;
     private ulong _hash;
@@ -66,14 +65,20 @@ public class ClientStateBuilder
     {
         _count++;
         _timestamp = Math.Max(_timestamp, dateTime.ToUnixTimeMilliseconds());
-        if (!commitId.TryWriteBytes(_commitIdBytes))
-            throw new InvalidOperationException("Commit ID is too large to fit in a 16-byte buffer.");
         //XOR keeps the hash independent of the order commits arrive in, so backends that sort
         //differently still agree. Only safe because commit IDs are unique within a client.
-        _hash ^= XxHash3.HashToUInt64(_commitIdBytes);
+        _hash ^= HashOf(commitId);
     }
 
     public ClientState Build() => new(ClientId, _timestamp, _count, _hash);
+
+    internal static ulong HashOf(Guid commitId)
+    {
+        Span<byte> bytes = stackalloc byte[16];
+        if (!commitId.TryWriteBytes(bytes))
+            throw new InvalidOperationException("Commit ID is too large to fit in a 16-byte buffer.");
+        return XxHash3.HashToUInt64(bytes);
+    }
 }
 
 public interface IChangesResult
