@@ -102,6 +102,28 @@ public class ProjectionOrderTests() : DataModelTestBase(configure: services => s
         wordTag.WordId.Should().Be(_newWord);
     }
 
+    /// <summary>no order of upserts can write this</summary>
+    [Fact]
+    public async Task TwoRowsCanSwapAUniqueValueInTheSameBatch()
+    {
+        var tag = Guid.NewGuid();
+        var first = Guid.NewGuid();
+        var second = Guid.NewGuid();
+        await WriteNextChange(SetWord(_oldWord, "old"));
+        await WriteNextChange(SetWord(_newWord, "new"));
+        await WriteNextChange(SetTag(tag, "tag"));
+        await WriteNextChange(TagWord(_oldWord, tag, first));
+        await WriteNextChange(TagWord(_newWord, tag, second));
+
+        await AddCommitsViaSync([
+            NextCommit(new MoveWordTagChange(first, _newWord)),
+            NextCommit(new MoveWordTagChange(second, _oldWord)),
+        ]);
+
+        var wordTags = await DbContext.Set<WordTag>().AsNoTracking().ToArrayAsync(TestContext.Current.CancellationToken);
+        wordTags.Select(t => (t.Id, t.WordId)).Should().BeEquivalentTo([(first, _newWord), (second, _oldWord)]);
+    }
+
     [Fact]
     public async Task ARowLeftWithoutItsParentRollsBackTheBatch()
     {

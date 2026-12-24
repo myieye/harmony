@@ -117,7 +117,10 @@ internal class FastProjection
         {
             var live = snapshots.Where(s => !s.EntityIsDeleted).ToList();
             if (live.Count == 0) continue;
-            await UpsertPerQueryAsync(connection, transaction, GetTableInfo(dbContext, type, sqlHelper), live);
+            var info = GetTableInfo(dbContext, type, sqlHelper);
+            // Rows can also take over each other's unique values, which no order of upserts can write for a swap
+            if (info.HasUniqueIndex && live.Count > 1) await DeletePerQueryAsync(connection, transaction, info, live);
+            await UpsertPerQueryAsync(connection, transaction, info, live);
         }
     }
 
@@ -259,7 +262,8 @@ internal class FastProjection
             columns,
             pk,
             InsertSql: $"INSERT INTO {delimitedTable} ({columnList}) VALUES ({parameterList}) {onConflict};",
-            DeleteSql: $"DELETE FROM {delimitedTable} WHERE {pk.DelimitedName}=@p0;");
+            DeleteSql: $"DELETE FROM {delimitedTable} WHERE {pk.DelimitedName}=@p0;",
+            HasUniqueIndex: entityType.GetIndexes().Any(i => i.IsUnique));
     }
 
     internal sealed record ColumnInfo(
@@ -273,5 +277,6 @@ internal class FastProjection
         IReadOnlyList<ColumnInfo> Columns,
         ColumnInfo PrimaryKey,
         string InsertSql,
-        string DeleteSql);
+        string DeleteSql,
+        bool HasUniqueIndex);
 }
