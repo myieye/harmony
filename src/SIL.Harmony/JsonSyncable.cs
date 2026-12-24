@@ -29,8 +29,15 @@ internal class JsonSyncable : ISyncable
 
     public async Task<Commit[]> AddRangeFromSync(IEnumerable<Commit> commits)
     {
-        var groups = commits.GroupBy(c => c.ClientId).ToArray();
-        if (groups.Length == 0) return [];
+        var incoming = commits.ToArray();
+        if (incoming.Length == 0) return [];
+
+        //GetSyncState already claims the commits in stray files, so a sender leaves them out. Saving them here keeps the
+        //client files complete by themselves, for when a stray file is deleted and for versions that can't read one
+        var strayFiles = AllClientFiles().Where(f => !IsNamedForAClient(f)).ToArray();
+        var strayCommits = await ReadFilesAsync(strayFiles, c => c, c => c.Id);
+        var strayIds = strayCommits.Select(c => c.Id).ToHashSet();
+        var groups = strayCommits.Concat(incoming).GroupBy(c => c.ClientId);
 
         var added = new ConcurrentBag<Commit>();
         await Parallel.ForEachAsync(groups, async (group, ct) =>
@@ -47,7 +54,7 @@ internal class JsonSyncable : ISyncable
                 foreach (var commit in newCommits)
                 {
                     WriteCommit(stream, commit);
-                    added.Add(commit);
+                    if (!strayIds.Contains(commit.Id)) added.Add(commit);
                 }
             }
         });
@@ -56,46 +63,14 @@ internal class JsonSyncable : ISyncable
 
     public async Task<SyncState> GetSyncState()
     {
-        var heads = new ConcurrentBag<ClientState>();
-        await Parallel.ForEachAsync(AllClientFiles(), async (file, ct) =>
-        {
-            var clientStateBuilder = new ClientStateBuilder()
-            {
-                ClientId = ClientIdForFile(file)
-            };
-            await foreach (var commit in ReadAllCommitsAsync(file, ct))
-            {
-                clientStateBuilder.Add(commit.Id, commit.HybridDateTime.DateTime);
-            }
-            var state = clientStateBuilder.Build();
-            //an empty client file would otherwise produce a state that reads as ClientState.OnlyHasTimestamp
-            if (state.CommitCount > 0)
-                heads.Add(state);
-        });
-        return new SyncState(heads.ToArray());
+        var commits = await ReadFilesAsync(AllClientFiles(), ToSimpleCommit, c => c.CommitId);
+        return await BuildSyncState(commits);
     }
 
     public async Task<ChangesResult<Commit>> GetChanges(SyncState otherHeads)
     {
-        var heads = new ConcurrentBag<ClientState>();
-        var allCommits = new ConcurrentBag<Commit>();
-        var files = AllClientFiles().ToArray();
-        await Parallel.ForEachAsync(files, async (file, ct) =>
-        {
-            var clientStateBuilder = new ClientStateBuilder()
-            {
-                ClientId = ClientIdForFile(file)
-            };
-            await foreach (var commit in ReadAllCommitsAsync(file, ct))
-            {
-                clientStateBuilder.Add(commit.Id, commit.HybridDateTime.DateTime);
-                allCommits.Add(commit);
-            }
-            var state = clientStateBuilder.Build();
-            if (state.CommitCount > 0)
-                heads.Add(state);
-        });
-        var localState = new SyncState(heads.ToArray());
+        var allCommits = await ReadFilesAsync(AllClientFiles(), c => c, c => c.Id);
+        var localState = await BuildSyncState(allCommits.Select(ToSimpleCommit));
         var missing = allCommits.GetCommitsMissingFromRemote<Commit, IChange>(localState, otherHeads).ToArray();
         return new ChangesResult<Commit>(missing, localState);
     }
@@ -122,14 +97,39 @@ internal class JsonSyncable : ISyncable
 
     private FileInfo FileForClientId(Guid clientId)
     {
-        var path = Path.Join(_rootDir.FullName, $"{FilenamePrefix}{clientId}{FilenameExtension}");
-        return new FileInfo(path);
+        return new FileInfo(Path.Join(_rootDir.FullName, FileNameForClientId(clientId)));
     }
 
-    private static Guid ClientIdForFile(FileInfo clientIdFile)
+    private static string FileNameForClientId(Guid clientId) => $"{FilenamePrefix}{clientId}{FilenameExtension}";
+
+    /// <summary>
+    /// False for a stray file, like the "client_{id} (1).jsonl" that copy tools and cloud folders make when both sides changed.
+    /// It can hold commits that no other file has, so it's read too, but never written. An id in upper case is stray too:
+    /// where file names are case-sensitive, that's another file than the one <see cref="FileForClientId"/> writes.
+    /// </summary>
+    private static bool IsNamedForAClient(FileInfo file)
     {
-        var id = clientIdFile.Name[FilenamePrefix.Length..^FilenameExtension.Length];
-        return Guid.Parse(id);
+        return Guid.TryParseExact(file.Name[FilenamePrefix.Length..^FilenameExtension.Length], "D", out var clientId)
+            && file.Name == FileNameForClientId(clientId);
+    }
+
+    private static SimpleCommit ToSimpleCommit(Commit commit) => new(commit.ClientId, commit.Id, commit.DateTime);
+
+    private static async Task<SyncState> BuildSyncState(IEnumerable<SimpleCommit> commits)
+    {
+        return new SyncState(await QueryHelpers.BuildSyncState(commits.ToAsyncEnumerable()));
+    }
+
+    /// <summary>Reads each commit once, however many files hold it. The files named for a client win over stray ones.</summary>
+    private async Task<T[]> ReadFilesAsync<T>(IEnumerable<FileInfo> files, Func<Commit, T> select, Func<T, Guid> commitId)
+    {
+        var ordered = files.OrderByDescending(IsNamedForAClient).ThenBy(f => f.Name, StringComparer.Ordinal).ToArray();
+        var commits = new T[ordered.Length][];
+        await Parallel.ForAsync(0, ordered.Length, async (i, ct) =>
+        {
+            commits[i] = await ReadAllCommitsAsync(ordered[i], ct).Select(select).ToArrayAsync(ct);
+        });
+        return [.. commits.SelectMany(c => c).DistinctBy(commitId)];
     }
 
     private async IAsyncEnumerable<Commit> ReadAllCommitsAsync(FileInfo file, [EnumeratorCancellation] CancellationToken cancellationToken)
@@ -160,9 +160,14 @@ internal class JsonSyncable : ISyncable
                         yield break;
                     }
                 }
-                else
+                else if (!TryDeserializeCommit(line, out commit))
                 {
-                    commit = JsonSerializer.Deserialize<Commit>(line, _serializerOptions);
+                    //a stray file may never have been ours, so junk in it must not stop the sync. A commit we can't
+                    //understand must, or its changes would go missing unnoticed
+                    if (IsNamedForAClient(file) || LooksLikeACommit(line))
+                        commit = JsonSerializer.Deserialize<Commit>(line, _serializerOptions);
+                    else
+                        _logger.LogWarning("Ignoring a line that isn't a commit in {File}", file.FullName);
                 }
 
                 if (commit is not null)
@@ -229,6 +234,20 @@ internal class JsonSyncable : ISyncable
             end = start;
         }
         return 0;
+    }
+
+    private static bool LooksLikeACommit(string json)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            return document.RootElement.ValueKind == JsonValueKind.Object
+                && document.RootElement.TryGetProperty(nameof(Commit.ChangeEntities), out _);
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 
     private bool TryDeserializeCommit(string json, out Commit? commit)
