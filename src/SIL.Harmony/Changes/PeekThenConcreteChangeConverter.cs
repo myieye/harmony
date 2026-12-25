@@ -88,7 +88,7 @@ internal sealed class PeekThenConcreteChangeConverter : JsonConverter<IChange>
             //the newer client may have written it in another casing
             EntityId = element.EnumerateObject()
                            .LastOrDefault(p => p.Name.Equals(nameof(IChange.EntityId), StringComparison.OrdinalIgnoreCase)).Value is
-                           { ValueKind: JsonValueKind.String } id
+            { ValueKind: JsonValueKind.String } id
                        && id.TryGetGuid(out var entityId)
                 ? entityId
                 : default,
