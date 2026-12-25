@@ -179,15 +179,18 @@ public class DataModel : ISyncable, IAsyncDisposable
         {
             Directory.CreateDirectory(_crdtConfig.Value.FailedSyncOutputPath);
             var path = Path.Combine(_crdtConfig.Value.FailedSyncOutputPath, "last-failed-import.json");
-            var failedImport = File.Create(path);
+            var unfinishedPath = $"{path}.tmp";
+            var file = File.Create(unfinishedPath);
             try
             {
-                await using (failedImport) await JsonSerializer.SerializeAsync(failedImport, data, _serializerOptions);
+                await using (file) await JsonSerializer.SerializeAsync(file, data, _serializerOptions);
+                //so that the last file stays if this one can't be finished
+                File.Move(unfinishedPath, path, overwrite: true);
             }
             catch
             {
                 //half a file is no use, and on a full disk the next sync needs the space
-                File.Delete(path);
+                File.Delete(unfinishedPath);
                 throw;
             }
         }

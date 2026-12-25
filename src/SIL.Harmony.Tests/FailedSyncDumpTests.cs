@@ -86,6 +86,24 @@ public class FailedSyncDumpTests : IAsyncLifetime
         Directory.EnumerateFileSystemEntries(_outputPath).Should().BeEmpty();
     }
 
+    /// <summary>The same goes for an app that is killed while it writes</summary>
+    [Fact]
+    public async Task AFileThatCantBeFinished_LeavesTheLastOneAsItWas()
+    {
+        await Refuse(Commits);
+        Commit[] earlier = [_client.NextCommit(_client.SetWord(Guid.NewGuid(), "word"))];
+        var act = () => _client.AddCommitsViaSync(earlier);
+        await act.Should().ThrowExactlyAsync<DbUpdateException>();
+        await _client.DbContext.Database.ExecuteSqlRawAsync("DROP TRIGGER Refuse", TestContext.Current.CancellationToken);
+        UnwritableChange.Unwritable = false;
+
+        act = () => _client.AddCommitsViaSync([_client.NextCommit(new UnwritableChange(Guid.NewGuid()))]);
+
+        await act.Should().ThrowExactlyAsync<SqliteException>();
+        Directory.EnumerateFileSystemEntries(_outputPath).Should().Equal(DumpFile);
+        await AssertDumped(Refusal, earlier);
+    }
+
     [Fact]
     public async Task ASuccessfulSync_WritesNoFile()
     {
