@@ -180,6 +180,21 @@ public class BatchedRebuildTests : DataModelTestBase
     }
 
     [Fact]
+    public async Task ProjectedRowsAreWrittenInTheOrderTheirEntitiesWereCreated()
+    {
+        await using var model = NewModel(maxChangesBetweenCheckpoints: 1);
+        var words = Enumerable.Range(0, 30).Select(_ => Guid.NewGuid()).ToArray();
+        await model.AddCommitsViaSync(words.Select((id, i) => NextCommit(SetWord(id, $"word {i}"))));
+        await model.AddCommitsViaSync([NextCommit(SetWord(words[20], "edited later"))]);
+
+        await Rebuild(model, batchChanges: 7);
+
+        var rows = await model.DbContext.Database.SqlQuery<Guid>($"""SELECT "Id" AS "Value" FROM "Word" ORDER BY rowid""")
+            .ToArrayAsync(TestContext.Current.CancellationToken);
+        rows.Should().Equal(words);
+    }
+
+    [Fact]
     public async Task RowsAsOfACommitInBetweenMayBreakAUniqueIndex()
     {
         await using var model = NewModel(maxChangesBetweenCheckpoints: 1);

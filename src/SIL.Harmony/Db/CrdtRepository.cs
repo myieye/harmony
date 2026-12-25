@@ -436,13 +436,16 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
     /// Fills the projected tables, which the caller just emptied, from each entity's current snapshot. Interceptors get
     /// one batch with every entity, unless they are an <see cref="IProjectedTablesRebuiltInterceptor"/>.
     /// </summary>
-    public async Task ProjectCurrentSnapshots()
+    /// <param name="entityIds">
+    /// every entity in the database, in the order to write the rows in: a query that doesn't sort returns them like that
+    /// </param>
+    public async Task ProjectCurrentSnapshots(IReadOnlyList<Guid> entityIds)
     {
         if (!_crdtConfig.Value.EnableProjectedTables) return;
         var rebuiltInterceptors = _interceptors.OfType<IProjectedTablesRebuiltInterceptor>().ToArray();
         var batchInterceptors = _interceptors.Where(i => i is not IProjectedTablesRebuiltInterceptor).ToArray();
         List<ObjectSnapshot>? notified = batchInterceptors.Length > 0 || HasProjectedEntitiesChangedHandler ? [] : null;
-        var current = CurrentSnapshots().Include(s => s.Commit).AsAsyncEnumerable();
+        var current = CurrentSnapshots(entityIds);
         if (notified is not null)
         {
             current = current.Select(s =>
@@ -456,6 +459,17 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
         foreach (var interceptor in rebuiltInterceptors)
             await interceptor.OnProjectedTablesRebuilt(_dbContext);
         if (notified is { Count: > 0 }) await NotifyProjectedChanges(notified, preBatchSnapshots: null, batchInterceptors);
+    }
+
+    private async IAsyncEnumerable<ObjectSnapshot> CurrentSnapshots(IReadOnlyList<Guid> entityIds)
+    {
+        foreach (var chunk in entityIds.Chunk(1000))
+        {
+            var snapshots = await DbSnapshotView.CurrentSnapshotsQuery(_dbContext, upToInclusive: null, CandidateFilter.EntityIds(chunk))
+                .Include(s => s.Commit)
+                .ToDictionaryAsync(s => s.EntityId);
+            foreach (var entityId in chunk) yield return snapshots[entityId];
+        }
     }
 
     internal bool ShouldNotifyProjectedChanges()

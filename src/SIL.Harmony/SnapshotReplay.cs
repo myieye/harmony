@@ -120,7 +120,7 @@ internal class SnapshotReplay(IOptions<HarmonyConfig> config, ILogger<SnapshotWo
             baseline = repo.CurrentSnapshotView(index);
         }
 
-        await repo.ProjectCurrentSnapshots();
+        await repo.ProjectCurrentSnapshots(index.EntityIds);
     }
 
     /// <summary>
