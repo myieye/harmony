@@ -108,9 +108,11 @@ public class ModelVersionTests() : DataModelTestBase(configure: OldApp)
     }
 
     /// <summary>a note change as an app that doesn't know the type sees it, after it was synced from a newer client</summary>
-    private static IChange OpaqueNote(DataModelTestBase oldApp, Guid wordId, string note)
+    private static IChange OpaqueNote(DataModelTestBase oldApp, Guid wordId, string note, bool camelCase = false)
     {
         var json = JsonSerializer.Serialize<IChange>(new SetWordNoteChange(wordId, note), NewAppJsonOptions);
+        //what a server sends that uses the web defaults
+        if (camelCase) json = json.Replace("\"Note\"", "\"note\"").Replace("\"EntityId\"", "\"entityId\"");
         var change = JsonSerializer.Deserialize<IChange>(json, oldApp.CrdtConfig.JsonSerializerOptions);
         return change.Should().BeOfType<OpaqueChange>().Subject;
     }
@@ -199,14 +201,16 @@ public class ModelVersionTests() : DataModelTestBase(configure: OldApp)
         oldApp.DbContext.Commits.Count().Should().Be(commitsBefore);
     }
 
-    [Fact]
-    public async Task UnknownTypeIsAppliedAfterUpgrade()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UnknownTypeIsAppliedAfterUpgrade(bool camelCase)
     {
         await using var oldApp = ForkDatabase(OldAppWithoutNotes);
         await oldApp.ModelVersionService.ReconcileModelVersions();
         var wordId = Guid.NewGuid();
         await oldApp.WriteNextChange(new NewWordChange(wordId, "hello"));
-        var noteCommit = await SyncFromOtherClient(oldApp, OpaqueNote(oldApp, wordId, "a note"), version: 1);
+        var noteCommit = await SyncFromOtherClient(oldApp, OpaqueNote(oldApp, wordId, "a note", camelCase), version: 1);
         (await NoteOf(oldApp, wordId)).Should().BeNull("the old app can't apply the note change");
 
         await using var newApp = oldApp.ForkDatabase(NewAppAddingNotes);

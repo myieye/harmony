@@ -85,8 +85,10 @@ internal sealed class PeekThenConcreteChangeConverter : JsonConverter<IChange>
             TypeName = typeName,
             //use TryGetGuid so a malformed (non-GUID) EntityId from a newer client defaults to empty
             //instead of throwing FormatException, which would defeat the opaque fallback
-            EntityId = element.TryGetProperty(nameof(IChange.EntityId), out var id)
-                       && id.ValueKind == JsonValueKind.String
+            //the newer client may have written it in another casing
+            EntityId = element.EnumerateObject()
+                           .LastOrDefault(p => p.Name.Equals(nameof(IChange.EntityId), StringComparison.OrdinalIgnoreCase)).Value is
+                           { ValueKind: JsonValueKind.String } id
                        && id.TryGetGuid(out var entityId)
                 ? entityId
                 : default,
