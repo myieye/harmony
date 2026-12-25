@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Data.Common;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -158,14 +159,15 @@ public class DataModel : ISyncable, IAsyncDisposable
             if (replayWindow.ResumeFrom is null) await repo.CompactDatabase();
             return newCommits;
         }
-        catch (DbUpdateException e)
+        //snapshots and projected rows are written without EF, so their failures arrive as a DbException
+        catch (Exception e) when (e is DbUpdateException or DbException)
         {
             _logger.LogError(e, "Failed to sync commits, check {FailedImportPath} for more details", _crdtConfig.Value.FailedSyncOutputPath);
             await DumpFailedSync(new
             {
                 ExceptionMessage = e.ToString(),
                 Commits = commits.DefaultOrder(),
-                Objects = e.Entries.Select(entry => entry.Entity)
+                Objects = (e as DbUpdateException)?.Entries.Select(entry => entry.Entity) ?? []
             });
             throw;
         }
