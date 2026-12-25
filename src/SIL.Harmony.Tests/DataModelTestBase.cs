@@ -89,6 +89,8 @@ public class DataModelTestBase : CommitTestBase, IAsyncLifetime
 
     internal ModelVersionService ModelVersionService => _services.GetRequiredService<ModelVersionService>();
 
+    internal SnapshotReplay SnapshotReplay => _services.GetRequiredService<SnapshotReplay>();
+
     public async ValueTask<Commit> WriteNextChange(IChange change)
     {
         return await WriteChange(_localClientId, NextDate(), change);

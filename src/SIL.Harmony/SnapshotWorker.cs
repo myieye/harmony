@@ -1,4 +1,3 @@
-using System.Linq.Expressions;
 using Microsoft.Extensions.Logging;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Config;
@@ -21,6 +20,8 @@ internal class SnapshotWorker : ISnapshotView
     private readonly ILogger _logger;
     /// <summary>each entity's newest snapshot so far in this replay</summary>
     private readonly Dictionary<Guid, ObjectSnapshot> _latestSnapshots = [];
+    /// <summary>has every snapshot of <see cref="_latestSnapshots"/></summary>
+    private readonly SnapshotIndex _index = new();
     /// <summary>superseded snapshots the policy says must still be persisted</summary>
     private readonly List<ObjectSnapshot> _keptSupersededSnapshots = [];
     private readonly Dictionary<Guid, ObjectSnapshot?> _baselineSnapshots = [];
@@ -212,7 +213,7 @@ internal class SnapshotWorker : ISnapshotView
     {
         // Including deleted shouldn't be necessary, because change objects are responsible for not adding references to deleted entities.
         // But maybe it's a good fallback.
-        var toRemoveRefFrom = await ((ISnapshotView)this).WhereReferences(deletedEntityId, includeDeleted: true)
+        var toRemoveRefFrom = await WhereReferences(deletedEntityId, includeDeleted: true)
             .Select(s => s.EntityId)
             .ToArrayAsync();
         // incremental replay and regeneration list snapshots in different orders; sorting makes them cascade alike
@@ -257,6 +258,7 @@ internal class SnapshotWorker : ISnapshotView
         }
 
         _latestSnapshots[newSnapshot.EntityId] = newSnapshot;
+        _index.Add(newSnapshot);
     }
 
     public async ValueTask<ObjectSnapshot?> GetAsync(Guid entityId)
@@ -269,18 +271,24 @@ internal class SnapshotWorker : ISnapshotView
         return await _baseline.GetAsync(entityId);
     }
 
-    public async IAsyncEnumerable<ObjectSnapshot> Where(Expression<Func<ObjectSnapshot, bool>> predicateExpression,
-        CandidateFilter? candidates = null)
-    {
-        var predicate = predicateExpression.Compile();
+    public IAsyncEnumerable<ObjectSnapshot> WhereReferences(Guid entityId, bool includeDeleted) =>
+        Merge(_index.Referencing(entityId), s => (includeDeleted || !s.EntityIsDeleted) && s.References.Contains(entityId),
+            _baseline.WhereReferences(entityId, includeDeleted));
 
+    public IAsyncEnumerable<ObjectSnapshot> WhereTypeName(string typeName, bool includeDeleted) =>
+        Merge(_index.OfType(typeName), s => (includeDeleted || !s.EntityIsDeleted) && s.TypeName == typeName,
+            _baseline.WhereTypeName(typeName, includeDeleted));
+
+    private async IAsyncEnumerable<ObjectSnapshot> Merge(IReadOnlyCollection<Guid> candidates, Func<ObjectSnapshot, bool> matches,
+        IAsyncEnumerable<ObjectSnapshot> fromBaseline)
+    {
         // this run's snapshots first, so we don't return an out of date copy of an entity we've already updated
-        foreach (var snapshot in _latestSnapshots.Values.Where(predicate))
+        foreach (var entityId in candidates)
         {
-            yield return snapshot;
+            if (_latestSnapshots[entityId] is var snapshot && matches(snapshot)) yield return snapshot;
         }
 
-        await foreach (var snapshot in _baseline.Where(predicateExpression, candidates))
+        await foreach (var snapshot in fromBaseline)
         {
             if (_latestSnapshots.ContainsKey(snapshot.EntityId)) continue;
             yield return snapshot;

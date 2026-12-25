@@ -46,6 +46,13 @@ internal class SnapshotReplay(IOptions<HarmonyConfig> config, ILogger<SnapshotWo
     {
         var (checkpoint, commitsToApply) = window;
         if (commitsToApply.Count == 0) return;
+        if (checkpoint is null && policy == ReplayPolicy.Lenient && commitsToApply.Sum(c => c.ChangeEntities.Count) > RebuildBatchChanges)
+        {
+            //all of history, usually a project's first download. The commits are saved, so it can be read back in batches
+            repo.ClearChangeTracker();
+            await RegenerateAll(repo);
+            return;
+        }
 
         //read before the delete below rewinds them. A replay from nothing skips this: reading every snapshot is slow,
         //and fails after a downgrade on entity types this build doesn't know
@@ -90,13 +97,33 @@ internal class SnapshotReplay(IOptions<HarmonyConfig> config, ILogger<SnapshotWo
         return preBatch;
     }
 
-    /// <summary>Rebuilds every snapshot from all of history.</summary>
-    public async Task RegenerateAll(CrdtRepository repo)
+    /// <summary>How many changes a rebuild loads and applies at once.</summary>
+    internal const int RebuildBatchChanges = 2000;
+
+    /// <summary>
+    /// Rebuilds every snapshot from all of history, a batch of commits at a time so memory doesn't grow with the history.
+    /// The projected tables are filled at the end: rows as of a commit in between can break a unique index that the
+    /// final ones don't.
+    /// </summary>
+    public async Task RegenerateAll(CrdtRepository repo, int batchChanges = RebuildBatchChanges)
     {
-        var wholeHistory = await repo.WholeHistory();
-        //Replay does nothing without commits, which would leave snapshots with no history behind them in place
-        if (wholeHistory.Commits.Count == 0) await repo.DeleteSnapshotsAndProjectedTables();
-        else await UpdateSnapshots(repo, wholeHistory, ReplayPolicy.Lenient);
+        await repo.DeleteSnapshotsAndProjectedTables();
+        var index = new SnapshotIndex();
+        List<Guid> entityIds = [];
+        ISnapshotView baseline = EmptySnapshotView.Instance;
+        await foreach (var commits in repo.WholeHistoryInBatches(batchChanges))
+        {
+            await PreloadTouched(baseline, commits);
+            var replay = await SnapshotWorker.ComputeNewSnapshotsAndCheckpoints(baseline, commits, Config, logger);
+            await repo.AddSnapshotsWithoutProjecting(replay.Snapshots, replay.CheckpointFlags);
+            foreach (var snapshot in replay.Snapshots) index.Add(snapshot);
+            //an entity the baseline doesn't have is new, and the replay lists them in the order it first touched them
+            entityIds.AddRange(replay.BaselineSnapshots.Where(e => e.Value is null).Select(e => e.Key));
+            repo.ClearChangeTracker();
+            baseline = repo.CurrentSnapshotView(index);
+        }
+
+        await repo.ProjectCurrentSnapshots(entityIds);
     }
 
     /// <summary>
