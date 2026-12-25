@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Data.Common;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -158,14 +159,15 @@ public class DataModel : ISyncable, IAsyncDisposable
             if (replayWindow.ResumeFrom is null) await repo.CompactDatabase();
             return newCommits;
         }
-        catch (DbUpdateException e)
+        //snapshots and projected rows are written without EF, so their failures arrive as a DbException
+        catch (Exception e) when (e is DbUpdateException or DbException)
         {
             _logger.LogError(e, "Failed to sync commits, check {FailedImportPath} for more details", _crdtConfig.Value.FailedSyncOutputPath);
             await DumpFailedSync(new
             {
                 ExceptionMessage = e.ToString(),
                 Commits = commits.DefaultOrder(),
-                Objects = e.Entries.Select(entry => entry.Entity)
+                Objects = (e as DbUpdateException)?.Entries.Select(entry => entry.Entity) ?? []
             });
             throw;
         }
@@ -176,9 +178,21 @@ public class DataModel : ISyncable, IAsyncDisposable
         try
         {
             Directory.CreateDirectory(_crdtConfig.Value.FailedSyncOutputPath);
-            await using var failedImport =
-                File.Create(Path.Combine(_crdtConfig.Value.FailedSyncOutputPath, "last-failed-import.json"));
-            await JsonSerializer.SerializeAsync(failedImport, data, _serializerOptions);
+            var path = Path.Combine(_crdtConfig.Value.FailedSyncOutputPath, "last-failed-import.json");
+            var unfinishedPath = $"{path}.tmp";
+            var file = File.Create(unfinishedPath);
+            try
+            {
+                await using (file) await JsonSerializer.SerializeAsync(file, data, _serializerOptions);
+                //so that the last file stays if this one can't be finished
+                File.Move(unfinishedPath, path, overwrite: true);
+            }
+            catch
+            {
+                //half a file is no use, and on a full disk the next sync needs the space
+                File.Delete(unfinishedPath);
+                throw;
+            }
         }
         catch (Exception e)
         {
