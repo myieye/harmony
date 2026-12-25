@@ -1,6 +1,7 @@
 using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Config;
 using SIL.Harmony.Db;
@@ -155,6 +156,30 @@ public class BatchedRebuildTests : DataModelTestBase
     }
 
     [Fact]
+    public async Task ALargeFirstDownloadEqualsReplayingAllOfHistoryAtOnce()
+    {
+        var rebuilt = new RebuiltInterceptor();
+        await using var model = NewModel(maxChangesBetweenCheckpoints: 100, rebuilt);
+        await using var expected = NewModel(maxChangesBetweenCheckpoints: 100);
+        var history = RandomHistory(new Random(1), SnapshotReplay.RebuildBatchChanges);
+        history.Sum(c => c.ChangeEntities.Count).Should().BeGreaterThan(SnapshotReplay.RebuildBatchChanges);
+        await using (var repo = expected.CreateRepository())
+        {
+            await repo.AddCommits(history.Select(BuildCopy));
+        }
+
+        await model.AddCommitsViaSync(history);
+
+        rebuilt.WordsWhenRebuilt.Should().NotBeNull();
+        await using (var repo = expected.CreateRepository())
+        {
+            await ReplayAllAtOnce(expected, repo, history[0]);
+        }
+
+        (await Dump(model)).Should().Be(await Dump(expected));
+    }
+
+    [Fact]
     public async Task RowsAsOfACommitInBetweenMayBreakAUniqueIndex()
     {
         await using var model = NewModel(maxChangesBetweenCheckpoints: 1);
@@ -224,11 +249,18 @@ public class BatchedRebuildTests : DataModelTestBase
         repo.ClearChangeTracker();
         await using var transaction = await repo.BeginTransactionAsync();
         var first = await repo.CurrentCommits().FirstAsync(TestContext.Current.CancellationToken);
-        var window = await repo.ReplayWindowFrom(first);
-        window.ResumeFrom.Should().BeNull();
-        await model.SnapshotReplay.UpdateSnapshots(repo, window, ReplayPolicy.Lenient);
+        await ReplayAllAtOnce(model, repo, first);
         await transaction.CommitAsync(TestContext.Current.CancellationToken);
         repo.ClearChangeTracker();
+    }
+
+    private static async Task ReplayAllAtOnce(DataModelTestBase model, CrdtRepository repo, Commit first)
+    {
+        await repo.DeleteSnapshotsAndProjectedTables();
+        var (resumeFrom, commits) = await repo.ReplayWindowFrom(first);
+        resumeFrom.Should().BeNull();
+        var replay = await SnapshotWorker.ComputeNewSnapshotsAndCheckpoints(EmptySnapshotView.Instance, commits, model.CrdtConfig, NullLogger.Instance);
+        await repo.AddSnapshots(replay.Snapshots, replay.CheckpointFlags);
     }
 
     private static Commit BuildCopy(Commit commit) => new(commit.Id)

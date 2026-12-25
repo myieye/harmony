@@ -46,6 +46,13 @@ internal class SnapshotReplay(IOptions<HarmonyConfig> config, ILogger<SnapshotWo
     {
         var (checkpoint, commitsToApply) = window;
         if (commitsToApply.Count == 0) return;
+        if (checkpoint is null && policy == ReplayPolicy.Lenient && commitsToApply.Sum(c => c.ChangeEntities.Count) > RebuildBatchChanges)
+        {
+            //all of history, usually a project's first download. The commits are saved, so it can be read back in batches
+            repo.ClearChangeTracker();
+            await RegenerateAll(repo);
+            return;
+        }
 
         //read before the delete below rewinds them. A replay from nothing skips this: reading every snapshot is slow,
         //and fails after a downgrade on entity types this build doesn't know
