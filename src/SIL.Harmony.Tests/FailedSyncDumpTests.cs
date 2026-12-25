@@ -1,6 +1,11 @@
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using SIL.Harmony.Changes;
+using SIL.Harmony.Config;
+using SIL.Harmony.Entities;
+using SIL.Harmony.Sample.Models;
 
 namespace SIL.Harmony.Tests;
 
@@ -10,7 +15,8 @@ public class FailedSyncDumpTests : IAsyncLifetime
     private const string Refusal = "refused by the test";
     private const string Commits = $"CREATE TRIGGER Refuse BEFORE INSERT ON Commits BEGIN SELECT RAISE(ABORT, '{Refusal}'); END";
     private const string Words = $"CREATE TRIGGER Refuse BEFORE INSERT ON Word BEGIN SELECT RAISE(ABORT, '{Refusal}'); END";
-    private readonly DataModelTestBase _client = new();
+    private readonly DataModelTestBase _client = new(configure: services => services
+        .Configure<HarmonyConfig>(config => config.ModelVersionBuilder.Add(1, "Added a change that can't be written", v => v.Change<UnwritableChange>())));
     private readonly string _outputPath = Path.Combine(Path.GetTempPath(), $"harmony-failed-sync-{Guid.NewGuid():N}");
     private string DumpFile => Path.Combine(_outputPath, "last-failed-import.json");
 
@@ -66,12 +72,40 @@ public class FailedSyncDumpTests : IAsyncLifetime
         await act.Should().ThrowExactlyAsync<DbUpdateException>();
     }
 
+    /// <summary>e.g. a full disk, where the rest of the file would take the space that the next sync needs</summary>
+    [Fact]
+    public async Task AFileThatCantBeFinished_IsRemovedAndDoesNotHideTheFailure()
+    {
+        UnwritableChange.Unwritable = false;
+        Commit[] commits = [_client.NextCommit(_client.SetWord(Guid.NewGuid(), "word")), _client.NextCommit(new UnwritableChange(Guid.NewGuid()))];
+
+        var act = () => _client.AddCommitsViaSync(commits);
+
+        (await act.Should().ThrowExactlyAsync<SqliteException>()).WithMessage(Refusal);
+        UnwritableChange.Unwritable.Should().BeTrue();
+        Directory.EnumerateFileSystemEntries(_outputPath).Should().BeEmpty();
+    }
+
     [Fact]
     public async Task ASuccessfulSync_WritesNoFile()
     {
         await _client.AddCommitsViaSync([_client.NextCommit(_client.SetWord(Guid.NewGuid(), "word"))]);
 
         Directory.Exists(_outputPath).Should().BeFalse();
+    }
+
+    /// <summary>Fails when it is applied, and can't be written to the file from then on</summary>
+    public class UnwritableChange(Guid entityId) : CreateChange<Word>(entityId), IPolyType
+    {
+        public static bool Unwritable { get; set; }
+        public static string TypeName => nameof(UnwritableChange);
+        public string Text => Unwritable ? throw new IOException("no space") : "text";
+
+        public override ValueTask<Word> NewEntity(Commit commit, IChangeContext context)
+        {
+            Unwritable = true;
+            throw new SqliteException(Refusal, 1);
+        }
     }
 
     private Task Refuse(string trigger) => _client.DbContext.Database.ExecuteSqlRawAsync(trigger, TestContext.Current.CancellationToken);
