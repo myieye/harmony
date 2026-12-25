@@ -90,26 +90,21 @@ internal sealed class SnapshotIndex
 {
     private readonly Dictionary<Guid, HashSet<Guid>> _byReference = [];
     private readonly Dictionary<string, HashSet<Guid>> _byTypeName = [];
-    private readonly List<Guid> _entityIds = [];
-
-    /// <summary>every entity, in the order they were first added</summary>
-    public IReadOnlyList<Guid> EntityIds => _entityIds;
 
     public void Add(ObjectSnapshot snapshot)
     {
         foreach (var reference in snapshot.References) Add(_byReference, reference, snapshot.EntityId);
-        //an entity has one type for life, so it's new to the index when it's new to its type
-        if (Add(_byTypeName, snapshot.TypeName, snapshot.EntityId)) _entityIds.Add(snapshot.EntityId);
+        Add(_byTypeName, snapshot.TypeName, snapshot.EntityId);
     }
 
     public IReadOnlyCollection<Guid> Referencing(Guid entityId) => _byReference.GetValueOrDefault(entityId) ?? [];
 
     public IReadOnlyCollection<Guid> OfType(string typeName) => _byTypeName.GetValueOrDefault(typeName) ?? [];
 
-    private static bool Add<TKey>(Dictionary<TKey, HashSet<Guid>> index, TKey key, Guid entityId) where TKey : notnull
+    private static void Add<TKey>(Dictionary<TKey, HashSet<Guid>> index, TKey key, Guid entityId) where TKey : notnull
     {
         if (!index.TryGetValue(key, out var entityIds)) index[key] = entityIds = [];
-        return entityIds.Add(entityId);
+        entityIds.Add(entityId);
     }
 }
 

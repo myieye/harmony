@@ -213,6 +213,21 @@ public class BatchedRebuildTests : DataModelTestBase
     }
 
     [Fact]
+    public async Task AnEntityEditedInTheBatchThatCreatedItKeepsItsPlaceAmongTheRows()
+    {
+        //every commit is a required checkpoint, so the snapshot the edit supersedes is kept
+        await using var model = NewModel(maxChangesBetweenCheckpoints: 1);
+        var words = Enumerable.Range(0, 10).Select(_ => Guid.NewGuid()).ToArray();
+        await model.AddCommitsViaSync([.. words.Select((id, i) => NextCommit(SetWord(id, $"word {i}"))), NextCommit(SetWord(words[5], "edited"))]);
+
+        await Rebuild(model, batchChanges: 100);
+
+        var rows = await model.DbContext.Database.SqlQuery<Guid>($"""SELECT "Id" AS "Value" FROM "Word" ORDER BY rowid""")
+            .ToArrayAsync(TestContext.Current.CancellationToken);
+        rows.Should().Equal(words);
+    }
+
+    [Fact]
     public async Task RowsAsOfACommitInBetweenMayBreakAUniqueIndex()
     {
         await using var model = NewModel(maxChangesBetweenCheckpoints: 1);
