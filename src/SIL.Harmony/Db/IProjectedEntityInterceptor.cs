@@ -11,6 +11,19 @@ public interface IProjectedEntityInterceptor
     ValueTask OnProjectedEntitiesChanged(ProjectedEntityBatch batch);
 }
 
+/// <summary>
+/// For an interceptor that can read what it needs from the projected tables after all of them were rebuilt. Otherwise
+/// it gets a batch with every entity in the database, which has to be in memory at once.
+/// </summary>
+public interface IProjectedTablesRebuiltInterceptor : IProjectedEntityInterceptor
+{
+    /// <summary>
+    /// Called inside the rebuild's transaction, instead of
+    /// <see cref="IProjectedEntityInterceptor.OnProjectedEntitiesChanged"/>
+    /// </summary>
+    ValueTask OnProjectedTablesRebuilt(ICrdtDbContext dbContext);
+}
+
 public sealed class ProjectedEntityBatch
 {
     public required ICrdtDbContext DbContext { get; init; }

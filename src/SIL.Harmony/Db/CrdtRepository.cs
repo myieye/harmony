@@ -188,9 +188,9 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
         return checkpoint is null ? EmptySnapshotView.Instance : new DbSnapshotView(_dbContext, checkpoint.Commit);
     }
 
-    public ISnapshotView CurrentSnapshotView()
+    public ISnapshotView CurrentSnapshotView(SnapshotIndex? index = null)
     {
-        return new DbSnapshotView(_dbContext, null);
+        return new DbSnapshotView(_dbContext, null, index);
     }
 
     public async Task DeleteSnapshotsAfter(Commit commit)
@@ -212,7 +212,10 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
         {
             //the tables are emptied in no particular order, so a row can point at one already deleted until its own delete
             await FastProjection.DeferForeignKeyChecks(_dbContext);
-            foreach (var objectType in _crdtConfig.Value.ObjectTypes)
+            //tables nothing points at first: deleting a row looks for the rows that point at it, which reads their whole
+            //table when the app has no index for it
+            foreach (var objectType in _crdtConfig.Value.ObjectTypes
+                         .OrderBy(t => _dbContext.Model.FindEntityType(t)?.GetReferencingForeignKeys().Any()))
             {
                 await (Task)deleteProjectedTableMethod.MakeGenericMethod(objectType)
                     .Invoke(null, [_dbContext])!;
@@ -403,30 +406,71 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
         IReadOnlyList<CheckpointFlag> checkpointFlags,
         IReadOnlyDictionary<Guid, ObjectSnapshot?>? preBatchSnapshots = null)
     {
-        //the commits are tracked, so this rides along on the save below
-        foreach (var (commit, isCheckpoint) in checkpointFlags)
-        {
-            commit.IsSnapshotCheckpoint = isCheckpoint;
-        }
+        SetCheckpointFlags(checkpointFlags);
         var snapshotList = snapshots as IReadOnlyCollection<ObjectSnapshot> ?? snapshots.ToArray();
         var notify = ShouldNotifyProjectedChanges();
         return _fastProjection.AddSnapshotsRawAsync(
             _dbContext,
             snapshotList,
-            notify ? latest => NotifyProjectedChanges(latest, preBatchSnapshots) : null);
+            notify ? latest => NotifyProjectedChanges(latest, preBatchSnapshots, _interceptors) : null);
+    }
+
+    /// <summary>the commits are tracked, so the flags ride along on the next save</summary>
+    private static void SetCheckpointFlags(IReadOnlyList<CheckpointFlag> checkpointFlags)
+    {
+        foreach (var (commit, isCheckpoint) in checkpointFlags)
+        {
+            commit.IsSnapshotCheckpoint = isCheckpoint;
+        }
+    }
+
+    /// <summary>Saves the snapshots and checkpoint flags without projecting them, see <see cref="ProjectCurrentSnapshots"/>.</summary>
+    public async Task AddSnapshotsWithoutProjecting(IReadOnlyCollection<ObjectSnapshot> snapshots, IReadOnlyList<CheckpointFlag> checkpointFlags)
+    {
+        SetCheckpointFlags(checkpointFlags);
+        await _dbContext.SaveChangesAsync();
+        await _fastProjection.InsertSnapshotRowsAsync(_dbContext, snapshots);
+    }
+
+    /// <summary>
+    /// Fills the projected tables, which the caller just emptied, from each entity's current snapshot. Interceptors get
+    /// one batch with every entity, unless they are an <see cref="IProjectedTablesRebuiltInterceptor"/>.
+    /// </summary>
+    public async Task ProjectCurrentSnapshots()
+    {
+        if (!_crdtConfig.Value.EnableProjectedTables) return;
+        var rebuiltInterceptors = _interceptors.OfType<IProjectedTablesRebuiltInterceptor>().ToArray();
+        var batchInterceptors = _interceptors.Where(i => i is not IProjectedTablesRebuiltInterceptor).ToArray();
+        List<ObjectSnapshot>? notified = batchInterceptors.Length > 0 || HasProjectedEntitiesChangedHandler ? [] : null;
+        var current = CurrentSnapshots().Include(s => s.Commit).AsAsyncEnumerable();
+        if (notified is not null)
+        {
+            current = current.Select(s =>
+            {
+                notified.Add(s);
+                return s;
+            });
+        }
+
+        await _fastProjection.RefillAsync(_dbContext, current);
+        foreach (var interceptor in rebuiltInterceptors)
+            await interceptor.OnProjectedTablesRebuilt(_dbContext);
+        if (notified is { Count: > 0 }) await NotifyProjectedChanges(notified, preBatchSnapshots: null, batchInterceptors);
     }
 
     internal bool ShouldNotifyProjectedChanges()
     {
         if (!_crdtConfig.Value.EnableProjectedTables) return false;
-        if (_interceptors.Length > 0) return true;
-        return !ReferenceEquals(
-            _crdtConfig.Value.OnProjectedEntitiesChanged,
-            HarmonyConfig.DefaultOnProjectedEntitiesChanged);
+        return _interceptors.Length > 0 || HasProjectedEntitiesChangedHandler;
     }
 
+    private bool HasProjectedEntitiesChangedHandler => !ReferenceEquals(
+        _crdtConfig.Value.OnProjectedEntitiesChanged,
+        HarmonyConfig.DefaultOnProjectedEntitiesChanged);
+
     private async ValueTask NotifyProjectedChanges(IReadOnlyCollection<ObjectSnapshot> latest,
-        IReadOnlyDictionary<Guid, ObjectSnapshot?>? preBatchSnapshots)
+        IReadOnlyDictionary<Guid, ObjectSnapshot?>? preBatchSnapshots,
+        IReadOnlyList<IProjectedEntityInterceptor> interceptors)
     {
         var changes = new List<ProjectedEntityChange>(latest.Count);
         foreach (var snapshot in latest)
@@ -447,15 +491,37 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
         }
 
         var batch = new ProjectedEntityBatch { DbContext = _dbContext, Changes = changes };
-        foreach (var interceptor in _interceptors)
+        foreach (var interceptor in interceptors)
             await interceptor.OnProjectedEntitiesChanged(batch);
         await _crdtConfig.Value.OnProjectedEntitiesChanged(batch);
     }
 
-    /// <summary>The window that rebuilds every snapshot: all of history, resuming from nothing.</summary>
-    public async Task<ReplayWindow> WholeHistory()
+    /// <summary>
+    /// All of history, oldest first, in batches of at least <paramref name="minChanges"/> changes. Each batch but the
+    /// last ends at a commit a replay of all of history makes a required checkpoint. Every entity's state is persisted
+    /// there, so replaying batch by batch gives the same snapshots and checkpoints as replaying it all at once.
+    /// The commits are tracked until the caller clears the change tracker.
+    /// </summary>
+    public async IAsyncEnumerable<SortedSet<Commit>> WholeHistoryInBatches(int minChanges)
     {
-        return new ReplayWindow(null, await GetCommitsAfter(null));
+        var history = await Commits.AsNoTracking().DefaultOrder()
+            .Select(c => new { c.Id, c.HybridDateTime, c.ClientId, Changes = c.ChangeEntities.Count })
+            .ToArrayAsync();
+        var requiredCheckpoints = new RequiredCheckpoints(_crdtConfig.Value.MaxChangesBetweenSnapshotCheckpoints);
+        Commit? previousEnd = null;
+        var changes = 0L;
+        foreach (var commit in history)
+        {
+            changes += commit.Changes;
+            if (!requiredCheckpoints.IsRequired(commit.Changes) || changes < minChanges) continue;
+            var end = new Commit(commit.Id) { HybridDateTime = commit.HybridDateTime, ClientId = commit.ClientId };
+            yield return await GetCommitsBetween(previousEnd, end);
+            previousEnd = end;
+            changes = 0;
+        }
+
+        var rest = await GetCommitsBetween(previousEnd, upToInclusive: null);
+        if (rest.Count > 0) yield return rest;
     }
 
     /// <summary>The window that rebuilds every snapshot from <paramref name="commit"/> onwards.</summary>

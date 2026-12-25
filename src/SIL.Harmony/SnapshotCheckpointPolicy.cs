@@ -33,7 +33,7 @@ internal sealed class SnapshotCheckpointPolicy
         // commits since the last checkpoint
         var awaitingCheckpoint = new List<Commit>(Math.Min(maxChangesBetweenCheckpoints, commits.Count));
         Commit? previous = null;
-        var changesSinceCheckpoint = 0L;
+        var spacing = new RequiredCheckpoints(maxChangesBetweenCheckpoints);
 
         foreach (var commit in commits)
         {
@@ -41,9 +41,7 @@ internal sealed class SnapshotCheckpointPolicy
             previous = commit;
 
             awaitingCheckpoint.Add(commit);
-            changesSinceCheckpoint += commit.ChangeEntities.Count;
-            // the total just reached or passed maxChanges; a commit several times that size is still one checkpoint
-            if (changesSinceCheckpoint >= maxChangesBetweenCheckpoints)
+            if (spacing.IsRequired(commit.ChangeEntities.Count))
             {
                 foreach (var awaiting in awaitingCheckpoint)
                 {
@@ -51,7 +49,6 @@ internal sealed class SnapshotCheckpointPolicy
                 }
 
                 awaitingCheckpoint.Clear();
-                changesSinceCheckpoint = 0;
             }
         }
     }
@@ -94,6 +91,21 @@ internal sealed class SnapshotCheckpointPolicy
     /// </summary>
     internal CheckpointFlag[] CheckpointFlags() =>
         [.. _commits.Select(c => new CheckpointFlag(c, IsCheckpoint: !_holes.Contains(c.Id)))];
+}
+
+/// <summary>Which commits of a replay are required checkpoints, fed each commit's change count in replay order.</summary>
+internal struct RequiredCheckpoints(int maxChangesBetweenCheckpoints)
+{
+    private long _changesSinceCheckpoint;
+
+    public bool IsRequired(int changes)
+    {
+        _changesSinceCheckpoint += changes;
+        if (_changesSinceCheckpoint < maxChangesBetweenCheckpoints) return false;
+        // a commit several times maxChanges in size is still one checkpoint
+        _changesSinceCheckpoint = 0;
+        return true;
+    }
 }
 
 /// <param name="IsCheckpoint">whether a replay can resume from <paramref name="Commit"/></param>
