@@ -261,6 +261,23 @@ public class SnapshotWorkerTests : CommitTestBase
     }
 
     [Fact]
+    public async Task WhereReferencesLeavesOutAnEntityThatReferencedTheIdEarlierInTheReplay()
+    {
+        var oldAntonym = new Word { Id = Guid.NewGuid(), Text = "old" };
+        var newAntonym = new Word { Id = Guid.NewGuid(), Text = "new" };
+        var wordId = Guid.NewGuid();
+        var create = NextCommit(new NewWordChange(wordId, "word", antonymId: oldAntonym.Id));
+        var move = NextCommit(new SetAntonymReferenceChange(wordId, newAntonym.Id));
+
+        var view = await SnapshotWorker.ReplayCommits(Baseline(oldAntonym, newAntonym), [create, move], SampleConfig, NullLogger.Instance);
+
+        (await view.WhereReferences(oldAntonym.Id, includeDeleted: true).ToArrayAsync(TestContext.Current.CancellationToken))
+            .Should().BeEmpty("the word's newest snapshot references the other word");
+        (await view.WhereReferences(newAntonym.Id, includeDeleted: false).ToArrayAsync(TestContext.Current.CancellationToken))
+            .Should().ContainSingle().Which.EntityId.Should().Be(wordId);
+    }
+
+    [Fact]
     public async Task AllReturnsEveryEntityOnceWithReplayedSnapshotsShadowingTheBaseline()
     {
         var edited = new Word { Id = Guid.NewGuid(), Text = "old" };

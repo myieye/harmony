@@ -180,6 +180,24 @@ public class BatchedRebuildTests : DataModelTestBase
     }
 
     [Fact]
+    public async Task AuthoringMoreChangesThanABatchIsStillStrict()
+    {
+        //the batches replay leniently: they would skip the change for an id of another type instead of refusing the commit
+        var shared = Guid.NewGuid();
+        IChange[] changes =
+        [
+            .. Enumerable.Range(0, SnapshotReplay.RebuildBatchChanges).Select(i => SetWord(Guid.NewGuid(), $"word {i}")),
+            new NewWordChange(shared, "in"),
+            NewDefinition(shared, "in", "preposition", definitionId: shared),
+        ];
+
+        var act = () => DataModel.AddManyChanges(_localClientId, changes, () => null);
+
+        await act.Should().ThrowAsync<CommitValidationException>();
+        (await DbContext.Commits.CountAsync(TestContext.Current.CancellationToken)).Should().Be(0);
+    }
+
+    [Fact]
     public async Task ProjectedRowsAreWrittenInTheOrderTheirEntitiesWereCreated()
     {
         await using var model = NewModel(maxChangesBetweenCheckpoints: 1);
