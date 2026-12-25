@@ -245,17 +245,18 @@ public class SnapshotWorkerTests : CommitTestBase
     }
 
     [Fact]
-    public async Task WhereReturnsTheReplayedSnapshotOnceAndExcludesWhatThePredicateRejects()
+    public async Task WhereReferencesReturnsTheReplayedSnapshotOnceAndExcludesOtherReferences()
     {
-        var edited = new Word { Id = Guid.NewGuid(), Text = "old" };
-        var untouched = new Word { Id = Guid.NewGuid(), Text = "same" };
+        var antonymId = Guid.NewGuid();
+        var edited = new Word { Id = Guid.NewGuid(), Text = "old", AntonymId = antonymId };
+        var untouched = new Word { Id = Guid.NewGuid(), Text = "same", AntonymId = Guid.NewGuid() };
         var baseline = Baseline(edited, untouched);
         var edit = NextCommit(SetWord(edited.Id, "new"));
 
         var view = await SnapshotWorker.ReplayCommits(baseline, [edit], SampleConfig, NullLogger.Instance);
 
-        var matches = await view.Where(s => s.EntityId == edited.Id).ToArrayAsync(TestContext.Current.CancellationToken);
-        var match = matches.Should().ContainSingle("the baseline copy of the edited word is shadowed and the untouched word is excluded by the predicate").Subject;
+        var matches = await view.WhereReferences(antonymId, includeDeleted: false).ToArrayAsync(TestContext.Current.CancellationToken);
+        var match = matches.Should().ContainSingle("the baseline copy of the edited word is shadowed and the untouched word references another word").Subject;
         WordFrom(match).Text.Should().Be("new");
     }
 
