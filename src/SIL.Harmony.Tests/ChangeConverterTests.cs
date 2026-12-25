@@ -53,6 +53,18 @@ public class ChangeConverterTests
     }
 
     [Fact]
+    public void Property_in_both_cases_reads_the_last_one()
+    {
+        //a reader that minded the case kept the value it got as an unknown property, behind the one it knew
+        var json = """
+            {"$type":"SetWordTextChange","Text":null,"EntityId":"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee","text":"hello"}
+            """;
+
+        JsonSerializer.Deserialize<IChange>(json, SampleOptions())
+            .Should().BeOfType<SetWordTextChange>().Which.Text.Should().Be("hello");
+    }
+
+    [Fact]
     public void Unknown_type_deserializes_to_OpaqueChange()
     {
         var options = SampleOptions();

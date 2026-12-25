@@ -74,7 +74,11 @@ public class HarmonyConfig
     private JsonSerializerOptions CreateJsonSerializerOptions()
     {
 
-        var options = new JsonSerializerOptions(JsonSerializerDefaults.General);
+        var options = new JsonSerializerOptions(JsonSerializerDefaults.General)
+        {
+            //an unknown change is stored as it was received, and an app may sync with other casing than it stores, usually camelCase
+            PropertyNameCaseInsensitive = true
+        };
         ConfigureExternalJsonOptions(options);
         return options;
     }

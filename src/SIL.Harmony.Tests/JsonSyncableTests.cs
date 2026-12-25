@@ -53,6 +53,36 @@ public class JsonSyncableTests
     }
 
     [Fact]
+    public async Task UnknownChangeInCamelCaseIsReadByAnAppThatKnowsIt()
+    {
+        var dir = Directory.CreateTempSubdirectory("harmony-json-syncable-test-");
+        try
+        {
+            var wordId = Guid.NewGuid();
+            var raw = JsonDocument.Parse($$"""{"$type":"SetWordTextChange","text":"hello","entityId":"{{wordId}}"}""").RootElement;
+            var commit = new Commit { ClientId = Guid.NewGuid(), HybridDateTime = new HybridDateTime(DateTimeOffset.UtcNow, 0) };
+            commit.ChangeEntities.Add(new ChangeEntity<IChange>
+            {
+                Change = new OpaqueChange { TypeName = "SetWordTextChange", RawJson = raw, EntityId = wordId },
+                Index = 0,
+                CommitId = commit.Id,
+                EntityId = wordId
+            });
+            await Factory.Create(dir).AddRangeFromSync([commit]);
+
+            var line = await File.ReadAllTextAsync(dir.GetFiles().Single().FullName, TestContext.Current.CancellationToken);
+            line.Should().Contain("\"text\":\"hello\"", "it is written as it was received");
+            var read = JsonSerializer.Deserialize<Commit>(line, SerializerOptions)!.ChangeEntities.Should().ContainSingle().Subject;
+            read.EntityId.Should().Be(wordId);
+            read.Change.Should().BeOfType<SetWordTextChange>().Which.Text.Should().Be("hello");
+        }
+        finally
+        {
+            dir.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task DoesNotDuplicateFileLines()
     {
         var dir = Directory.CreateTempSubdirectory("harmony-json-syncable-test-");
