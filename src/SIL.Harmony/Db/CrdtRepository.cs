@@ -445,7 +445,7 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
         var rebuiltInterceptors = _interceptors.OfType<IProjectedTablesRebuiltInterceptor>().ToArray();
         var batchInterceptors = _interceptors.Where(i => i is not IProjectedTablesRebuiltInterceptor).ToArray();
         List<ObjectSnapshot>? notified = batchInterceptors.Length > 0 || HasProjectedEntitiesChangedHandler ? [] : null;
-        var current = CurrentSnapshots(entityIds);
+        var current = CurrentSnapshotsInOrder(entityIds);
         if (notified is not null)
         {
             current = current.Select(s =>
@@ -461,7 +461,7 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
         if (notified is { Count: > 0 }) await NotifyProjectedChanges(notified, preBatchSnapshots: null, batchInterceptors);
     }
 
-    private async IAsyncEnumerable<ObjectSnapshot> CurrentSnapshots(IReadOnlyList<Guid> entityIds)
+    private async IAsyncEnumerable<ObjectSnapshot> CurrentSnapshotsInOrder(IReadOnlyList<Guid> entityIds)
     {
         foreach (var chunk in entityIds.Chunk(1000))
         {
