@@ -244,7 +244,7 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
                AND fk."from" = {ObjectSnapshot.ShadowRefName} AND fk."table" = {snapshotsTable} AND fk.on_delete = 'SET NULL'
                AND EXISTS (
                  SELECT 1 FROM pragma_index_list(t.name) i
-                 WHERE i."unique" AND (SELECT group_concat(c.name) FROM pragma_index_info(i.name) c) = {ObjectSnapshot.ShadowRefName})
+                 WHERE i."unique" AND (SELECT group_concat(ifnull(c.name, '')) FROM pragma_index_info(i.name) c) = {ObjectSnapshot.ShadowRefName})
              """).ToListAsync();
         var sqlHelper = _dbContext.Database.GetService<ISqlGenerationHelper>();
         foreach (var table in projectedTables.Where(t => !tablesInModel.Contains(t)))

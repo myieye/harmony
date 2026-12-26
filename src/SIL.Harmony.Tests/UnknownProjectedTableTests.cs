@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Config;
+using SIL.Harmony.Db;
 using SIL.Harmony.Entities;
 using SIL.Harmony.Resource;
 using SIL.Harmony.Sample.Changes;
@@ -124,6 +125,7 @@ public class UnknownProjectedTableTests() : DataModelTestBase(configure: NewApp)
             ["OtherColumn"] = "\"SnapshotId\" TEXT UNIQUE, \"LastSeenId\" TEXT UNIQUE REFERENCES \"Snapshots\" (\"Id\") ON DELETE SET NULL",
             ["NoAction"] = "\"Note\" TEXT, \"SnapshotId\" TEXT UNIQUE REFERENCES \"Snapshots\" (\"Id\")",
             ["UniquePerKind"] = "\"Kind\" TEXT, \"SnapshotId\" TEXT REFERENCES \"Snapshots\" (\"Id\") ON DELETE SET NULL, UNIQUE (\"Kind\", \"SnapshotId\")",
+            ["UniquePerExpression"] = "\"Kind\" TEXT, \"SnapshotId\" TEXT REFERENCES \"Snapshots\" (\"Id\") ON DELETE SET NULL",
         };
         foreach (var (table, columns) in lookalikes)
         {
@@ -132,6 +134,9 @@ public class UnknownProjectedTableTests() : DataModelTestBase(configure: NewApp)
             var column = columns.Contains("LastSeenId") ? "LastSeenId" : "SnapshotId";
             await Execute(this, $"""INSERT INTO "{table}" ("{column}") VALUES ({value})""");
         }
+        //EF makes an ordinary index for a many to one key
+        await Execute(this, "CREATE INDEX \"IX_ManyToOne_SnapshotId\" ON \"ManyToOne\" (\"SnapshotId\")");
+        await Execute(this, "CREATE UNIQUE INDEX \"IX_UniquePerExpression\" ON \"UniquePerExpression\" (\"SnapshotId\", lower(\"Kind\"))");
 
         await using var oldApp = ForkDatabase(OldApp);
         await oldApp.ModelVersionService.ReconcileModelVersions();
@@ -154,5 +159,50 @@ public class UnknownProjectedTableTests() : DataModelTestBase(configure: NewApp)
         await oldApp.ModelVersionService.ReconcileModelVersions();
 
         (await Count(oldApp, "Word \"\"links\"\" { [x]")).Should().Be(0);
+    }
+
+    /// <summary>The tables are emptied one after the other, so a row points at one that is already gone.</summary>
+    [Fact]
+    public async Task UnknownTablesThatPointAtEachOtherAreEmptied()
+    {
+        await WriteLinkedWords();
+        await Execute(this, """CREATE TABLE "LinkNote" ("Id" TEXT PRIMARY KEY, "LinkId" TEXT NOT NULL REFERENCES "WordLink" ("Id"), "SnapshotId" TEXT UNIQUE REFERENCES "Snapshots" ("Id") ON DELETE SET NULL)""");
+        await Execute(this, """INSERT INTO "LinkNote" SELECT 'note', "Id", NULL FROM "WordLink" LIMIT 1""");
+        await Execute(this, """ALTER TABLE "WordLink" ADD COLUMN "NoteId" TEXT REFERENCES "LinkNote" ("Id")""");
+        await Execute(this, """UPDATE "WordLink" SET "NoteId" = 'note'""");
+        await Execute(this, """ALTER TABLE "Word" ADD COLUMN "MainLinkId" TEXT REFERENCES "WordLink" ("Id")""");
+        await Execute(this, """UPDATE "Word" SET "MainLinkId" = (SELECT "Id" FROM "WordLink" WHERE "WordId" = "Word"."Id")""");
+
+        await using var oldApp = ForkDatabase(OldApp);
+        await oldApp.ModelVersionService.ReconcileModelVersions();
+
+        (await Count(oldApp, "WordLink")).Should().Be(0);
+        (await Count(oldApp, "LinkNote")).Should().Be(0);
+        (await Count(oldApp, "Word")).Should().Be(2);
+    }
+
+    private class OwnRow
+    {
+        public int Id { get; init; }
+    }
+
+    [Fact]
+    public async Task RebuildingLeavesATableOfTheAppsOwnModelAlone()
+    {
+        //with the key of a projected table, which an app shouldn't do
+        await using var app = ForkDatabase(services =>
+        {
+            NewApp(services);
+            services.Configure<HarmonyConfig>(config => config.ObjectTypeListBuilder.ModelConfigurations.Add((builder, _) =>
+                builder.Entity<OwnRow>().HasOne(typeof(ObjectSnapshot)).WithOne()
+                    .HasForeignKey(typeof(OwnRow), ObjectSnapshot.ShadowRefName).OnDelete(DeleteBehavior.SetNull)));
+        });
+        await Execute(app, """CREATE TABLE "OwnRow" ("Id" INTEGER PRIMARY KEY, "SnapshotId" TEXT UNIQUE REFERENCES "Snapshots" ("Id") ON DELETE SET NULL)""");
+        app.DbContext.Add(new OwnRow { Id = 1 });
+        await app.DbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await app.DataModel.RegenerateSnapshots();
+
+        (await Count(app, "OwnRow")).Should().Be(1);
     }
 }
