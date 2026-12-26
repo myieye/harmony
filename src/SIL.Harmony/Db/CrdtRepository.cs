@@ -3,6 +3,7 @@ using System.Collections.Frozen;
 using System.Reflection;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -212,6 +213,7 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
         {
             //the tables are emptied in no particular order, so a row can point at one already deleted until its own delete
             await FastProjection.DeferForeignKeyChecks(_dbContext);
+            await EmptyUnknownProjectedTables();
             //tables nothing points at first: deleting a row looks for the rows that point at it, which reads their whole
             //table when the app has no index for it
             foreach (var objectType in _crdtConfig.Value.ObjectTypes
@@ -222,6 +224,37 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
             }
         }
         await Snapshots.ExecuteDeleteAsync();
+    }
+
+    /// <summary>
+    /// Empties the projected tables of a newer build, which this one doesn't know: nothing here would update their rows,
+    /// and a row left behind makes deleting what it points at fail. Upgrading again fills them.
+    /// </summary>
+    private async Task EmptyUnknownProjectedTables()
+    {
+        if (_dbContext.Database.ProviderName != FastProjection.SqliteProviderName) return;
+        var tablesInModel = _dbContext.Model.GetEntityTypes().Select(t => t.GetTableName()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var snapshotsTable = _dbContext.Model.FindEntityType(typeof(ObjectSnapshot))!.GetTableName();
+        //the key ObjectTypeListBuilder gives every projected table and nothing else: one to one, set null
+        var projectedTables = await _dbContext.Database.SqlQuery<string>(
+            $"""
+             SELECT DISTINCT t.name AS "Value"
+             FROM sqlite_master t JOIN pragma_foreign_key_list(t.name) fk
+             WHERE t.type = 'table'
+               AND fk."from" = {ObjectSnapshot.ShadowRefName} AND fk."table" = {snapshotsTable} AND fk.on_delete = 'SET NULL'
+               AND EXISTS (
+                 SELECT 1 FROM pragma_index_list(t.name) i
+                 WHERE i."unique" AND (SELECT group_concat(c.name) FROM pragma_index_info(i.name) c) = {ObjectSnapshot.ShadowRefName})
+             """).ToListAsync();
+        var sqlHelper = _dbContext.Database.GetService<ISqlGenerationHelper>();
+        foreach (var table in projectedTables.Where(t => !tablesInModel.Contains(t)))
+        {
+            await using var command = _dbContext.Database.GetDbConnection().CreateCommand();
+            command.Transaction = _dbContext.Database.CurrentTransaction!.GetDbTransaction();
+            command.CommandText = $"DELETE FROM {sqlHelper.DelimitIdentifier(table)}";
+            var rows = await command.ExecuteNonQueryAsync();
+            _logger.LogInformation("Emptied projected table {Table}, which this build doesn't know, of {Rows} rows", table, rows);
+        }
     }
 
     /// <summary>
