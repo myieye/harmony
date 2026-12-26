@@ -125,6 +125,7 @@ public class UnknownProjectedTableTests() : DataModelTestBase(configure: NewApp)
             ["OtherColumn"] = "\"SnapshotId\" TEXT UNIQUE, \"LastSeenId\" TEXT UNIQUE REFERENCES \"Snapshots\" (\"Id\") ON DELETE SET NULL",
             ["NoAction"] = "\"Note\" TEXT, \"SnapshotId\" TEXT UNIQUE REFERENCES \"Snapshots\" (\"Id\")",
             ["UniquePerKind"] = "\"Kind\" TEXT, \"SnapshotId\" TEXT REFERENCES \"Snapshots\" (\"Id\") ON DELETE SET NULL, UNIQUE (\"Kind\", \"SnapshotId\")",
+            ["UniqueForSome"] = "\"Kind\" TEXT, \"SnapshotId\" TEXT REFERENCES \"Snapshots\" (\"Id\") ON DELETE SET NULL",
             ["UniquePerExpression"] = "\"Kind\" TEXT, \"SnapshotId\" TEXT REFERENCES \"Snapshots\" (\"Id\") ON DELETE SET NULL",
         };
         foreach (var (table, columns) in lookalikes)
@@ -136,6 +137,7 @@ public class UnknownProjectedTableTests() : DataModelTestBase(configure: NewApp)
         }
         //EF makes an ordinary index for a many to one key
         await Execute(this, "CREATE INDEX \"IX_ManyToOne_SnapshotId\" ON \"ManyToOne\" (\"SnapshotId\")");
+        await Execute(this, "CREATE UNIQUE INDEX \"IX_UniqueForSome\" ON \"UniqueForSome\" (\"SnapshotId\") WHERE \"Kind\" = 'word'");
         await Execute(this, "CREATE UNIQUE INDEX \"IX_UniquePerExpression\" ON \"UniquePerExpression\" (\"SnapshotId\", lower(\"Kind\"))");
 
         await using var oldApp = ForkDatabase(OldApp);
