@@ -383,25 +383,38 @@ public class UnreadableChangeTests : IAsyncLifetime
     }
 
     /// <summary>the version that can read the value forgot to list the types that hold it</summary>
-    [Fact]
-    public async Task AForgottenTypeIsAppliedAfterTheUpdateToo()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AForgottenTypeIsAppliedAfterTheUpdateToo(bool rebuilt)
     {
         static void Forgetful(IServiceCollection services) => services.Configure<HarmonyConfig>(config =>
             config.ModelVersionBuilder.Add(1, "Forgot the new value", v => v.Change<SetTagChange>()));
         var wordId = await WriteBefore();
         await Write(_new, new SetWordNoteChange(wordId, NewValue));
+        //what is skipped first counts, not what is skipped last
+        await Sync(_old, _new);
         var added = Guid.NewGuid();
         await Write(_new, new NewWordChange(added, "added", NewValue));
         await Write(_new, new SetWordTextChange(added, "renamed"));
         await Sync(_old, _new);
         await Write(_old, new SetWordTextChange(wordId, "later"));
         await Sync(_new, _old);
+        await using var before = (rebuilt ? _new : _old).ForkDatabase(OldApp);
+        //going back a version rebuilds everything
+        (await before.DataModel.ReconcileModelVersions()).FullRegeneration.Should().Be(rebuilt);
 
-        await using var updated = _old.ForkDatabase(Forgetful);
+        await using var updated = before.ForkDatabase(Forgetful);
         await updated.DataModel.ReconcileModelVersions();
 
         (await State(updated)).Should().Be(await State(_new));
         (await updated.DataModel.FindSkippedChange()).Should().BeNull();
+        await using var next = updated.ForkDatabase(services =>
+        {
+            Forgetful(services);
+            services.Configure<HarmonyConfig>(config => config.ModelVersionBuilder.Add(2, "Next", _ => { }));
+        });
+        (await next.DataModel.ReconcileModelVersions()).OldestInvalidatedCommit.Should().BeNull("nothing is left to apply");
     }
 
     /// <summary>a build from a branch wrote it before the release that has the type, and used a lower number</summary>
@@ -507,7 +520,8 @@ public class UnreadableChangeTests : IAsyncLifetime
     [InlineData(1)]
     public async Task AnUnknownTypeIsFound(int version)
     {
-        await WriteBefore();
+        //nothing else that a newer version wrote, or that would be replayed anyway
+        await Write(_old, new NewWordChange(Guid.NewGuid(), "word"));
         var change = JsonSerializer.Deserialize<IChange>("""{"$type":"FromTheFuture"}""", _old.CrdtConfig.JsonSerializerOptions)!;
         var commit = new Commit { ClientId = _newClient, HybridDateTime = new HybridDateTime(_time.AddMinutes(1), 0) };
         commit.ChangeEntities.Add(new ChangeEntity<IChange>
