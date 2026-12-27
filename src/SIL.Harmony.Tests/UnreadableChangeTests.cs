@@ -382,6 +382,75 @@ public class UnreadableChangeTests : IAsyncLifetime
         (await State(updated)).Should().Be(await State(newest));
     }
 
+    /// <summary>the version that can read the value forgot to list the types that hold it</summary>
+    [Fact]
+    public async Task AForgottenTypeIsAppliedAfterTheUpdateToo()
+    {
+        static void Forgetful(IServiceCollection services) => services.Configure<HarmonyConfig>(config =>
+            config.ModelVersionBuilder.Add(1, "Forgot the new value", v => v.Change<SetTagChange>()));
+        var wordId = await WriteBefore();
+        await Write(_new, new SetWordNoteChange(wordId, NewValue));
+        var added = Guid.NewGuid();
+        await Write(_new, new NewWordChange(added, "added", NewValue));
+        await Write(_new, new SetWordTextChange(added, "renamed"));
+        await Sync(_old, _new);
+        await Write(_old, new SetWordTextChange(wordId, "later"));
+        await Sync(_new, _old);
+
+        await using var updated = _old.ForkDatabase(Forgetful);
+        await updated.DataModel.ReconcileModelVersions();
+
+        (await State(updated)).Should().Be(await State(_new));
+        (await updated.DataModel.FindSkippedChange()).Should().BeNull();
+    }
+
+    /// <summary>a build from a branch wrote it before the release that has the type, and used a lower number</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public async Task ATypeIsAppliedOnceItIsKnownWhateverVersionWroteIt(int version)
+    {
+        static void WithoutTags(ModelVersionBuilder versions)
+        {
+            var known = versions.ChangeTypes.Where(c => c.Discriminator != nameof(SetTagChange)).ToArray();
+            versions.Clear();
+            versions.Add(0, "Before", v =>
+            {
+                v.RemoteResourceChanges<MediaMetadata>();
+                foreach (var type in known.Where(c => !v.Changes.ContainsKey(c.Discriminator))) v.Change(type);
+            });
+        }
+        static void Without(IServiceCollection services)
+        {
+            OldApp(services);
+            services.Configure<HarmonyConfig>(config => WithoutTags(config.ModelVersionBuilder));
+        }
+        static void With(IServiceCollection services)
+        {
+            OldApp(services);
+            services.Configure<HarmonyConfig>(config =>
+            {
+                WithoutTags(config.ModelVersionBuilder);
+                config.ModelVersionBuilder.Add(1, "Other", _ => { }).Add(2, "Tags", v => v.Change<SetTagChange>());
+            });
+        }
+        var tagId = Guid.NewGuid();
+        await using var old = new DataModelTestBase(configure: Without);
+        await old.DataModel.ReconcileModelVersions();
+        var change = JsonSerializer.Deserialize<IChange>($$"""{"$type":"SetTagChange","Text":"a tag","EntityId":"{{tagId}}"}""", old.CrdtConfig.JsonSerializerOptions)!;
+        var commit = new Commit { ClientId = _newClient, HybridDateTime = new HybridDateTime(_time, 0) };
+        commit.ChangeEntities.Add(new ChangeEntity<IChange>
+        { Change = change, CommitId = commit.Id, EntityId = tagId, Index = 0, AuthoredModelVersion = version });
+        await old.AddCommitsViaSync([commit]);
+        (await old.DataModel.GetLatest<Tag>(tagId)).Should().BeNull();
+
+        await using var updated = old.ForkDatabase(With);
+        await updated.DataModel.ReconcileModelVersions();
+
+        (await updated.DataModel.GetLatest<Tag>(tagId))!.Text.Should().Be("a tag");
+        (await updated.DataModel.FindSkippedChange()).Should().BeNull();
+    }
+
     /// <summary>a word that the old app has changes on top of, whether it is there or not</summary>
     private async Task<Guid> WriteBefore()
     {

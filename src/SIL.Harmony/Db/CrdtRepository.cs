@@ -634,6 +634,29 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
         return await Commits.SingleAsync(c => c.Id == commitId);
     }
 
+    private const string OldestSkippedCommitKey = "harmony:oldestSkippedCommit";
+
+    /// <summary>
+    /// Remembers the oldest commit with a change that this version left out of the snapshots, so that the next version
+    /// replays from there, whether or not it lists the change's type.
+    /// </summary>
+    public async Task RememberSkipped(SkippedChange? skipped)
+    {
+        if (skipped is null) return;
+        var commit = await Commits.AsNoTracking().SingleAsync(c => c.Id == skipped.CommitId);
+        if (await FindOldestSkippedCommit() is { } oldest && oldest <= commit) return;
+        await SetLocalState(OldestSkippedCommitKey, commit.Id);
+    }
+
+    /// <summary>The commit of <see cref="RememberSkipped"/>. It can have been applied since.</summary>
+    public async Task<Commit?> FindOldestSkippedCommit()
+    {
+        var commitId = await GetLocalState<Guid?>(OldestSkippedCommitKey);
+        return commitId is null ? null : await Commits.AsNoTracking().SingleOrDefaultAsync(c => c.Id == commitId);
+    }
+
+    public Task ForgetSkipped() => RemoveLocalState(OldestSkippedCommitKey);
+
     /// <inheritdoc cref="AddCommits"/>
     public Task<ReplayWindow> AddCommit(Commit commit) => AddCommits([commit]);
 

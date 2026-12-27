@@ -85,6 +85,7 @@ internal class SnapshotReplay(IOptions<HarmonyConfig> config, ILogger<SnapshotWo
         await PreloadTouched(baseline, commitsToApply);
         var replay = await SnapshotWorker.ComputeNewSnapshotsAndCheckpoints(baseline, commitsToApply, Config, logger, policy);
         await repo.AddSnapshots(replay.Snapshots, replay.CheckpointFlags, rewound is null ? null : PreBatchSnapshots(replay, rewound));
+        await repo.RememberSkipped(replay.FirstSkipped);
     }
 
     /// <summary>
@@ -116,6 +117,7 @@ internal class SnapshotReplay(IOptions<HarmonyConfig> config, ILogger<SnapshotWo
         await repo.DeleteSnapshotsAndProjectedTables();
         var index = new SnapshotIndex();
         List<Guid> entityIds = [];
+        SkippedChange? firstSkipped = null;
         ISnapshotView baseline = EmptySnapshotView.Instance;
         await foreach (var commits in repo.WholeHistoryInBatches(batchChanges))
         {
@@ -125,11 +127,13 @@ internal class SnapshotReplay(IOptions<HarmonyConfig> config, ILogger<SnapshotWo
             foreach (var snapshot in replay.Snapshots) index.Add(snapshot);
             //an entity the baseline doesn't have is new, and the replay lists them in the order it first touched them
             entityIds.AddRange(replay.BaselineSnapshots.Where(e => e.Value is null).Select(e => e.Key));
+            firstSkipped ??= replay.FirstSkipped;
             repo.ClearChangeTracker();
             baseline = repo.CurrentSnapshotView(index);
         }
 
         await repo.ProjectCurrentSnapshots(entityIds);
+        await repo.RememberSkipped(firstSkipped);
     }
 
     /// <summary>

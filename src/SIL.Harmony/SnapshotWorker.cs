@@ -72,15 +72,17 @@ internal class SnapshotWorker : ISnapshotView
         var worker = new SnapshotWorker(baseline, commits, crdtConfig, logger, policy);
         await worker.ApplyCommitChanges();
         IReadOnlyList<ObjectSnapshot> snapshots = [.. worker._keptSupersededSnapshots, .. worker._latestSnapshots.Values];
-        return new ReplayResult(snapshots, worker._checkpointPolicy.CheckpointFlags(), worker._baselineSnapshots);
+        return new ReplayResult(snapshots, worker._checkpointPolicy.CheckpointFlags(), worker._baselineSnapshots, worker._firstSkipped);
     }
 
     /// <param name="BaselineSnapshots">for every entity in <paramref name="Snapshots"/>, its snapshot in the baseline;
     /// null when the baseline didn't have it</param>
+    /// <param name="FirstSkipped">the first change that this version left out</param>
     internal sealed record ReplayResult(
         IReadOnlyList<ObjectSnapshot> Snapshots,
         CheckpointFlag[] CheckpointFlags,
-        IReadOnlyDictionary<Guid, ObjectSnapshot?> BaselineSnapshots)
+        IReadOnlyDictionary<Guid, ObjectSnapshot?> BaselineSnapshots,
+        SkippedChange? FirstSkipped = null)
     {
         public void Deconstruct(out IReadOnlyList<ObjectSnapshot> snapshots, out CheckpointFlag[] checkpointFlags)
         {
@@ -178,8 +180,8 @@ internal class SnapshotWorker : ISnapshotView
 
     /// <summary>
     /// A newer app authored the change, so this app's code may not be able to read or apply it, e.g. a patch of a property
-    /// this model doesn't have. Skipped like an <see cref="OpaqueChange"/>: listing the type in the model version
-    /// that changed it replays the change after an upgrade, and a throw then is a bug and isn't caught.
+    /// this model doesn't have. Skipped like an <see cref="OpaqueChange"/>: the next model version
+    /// replays the change, see <see cref="CrdtRepository.RememberSkipped"/>, and a throw then is a bug and isn't caught.
     /// There can be thousands, so only the first of each type is a warning.
     /// </summary>
     private void LogSkippedFutureChange(ChangeEntity<IChange> commitChange, Commit commit, string failedTo, Exception exception)
