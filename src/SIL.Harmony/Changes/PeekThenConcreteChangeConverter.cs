@@ -48,7 +48,7 @@ internal sealed class PeekThenConcreteChangeConverter : JsonConverter<IChange>
 
         if (!TryFindKnown(ref reader, out var knownIndex, out var unknownTypeName))
         {
-            if (_unknownChangeHandling != UnknownChangeHandling.Fallback)
+            if (_unknownChangeHandling == UnknownChangeHandling.Throw)
                 throw new JsonException(
                     $"Unknown IChange \"{CrdtConstants.ChangeDiscriminatorProperty}\" discriminator '{unknownTypeName}'");
 
@@ -66,8 +66,8 @@ internal sealed class PeekThenConcreteChangeConverter : JsonConverter<IChange>
             return (IChange)(JsonSerializer.Deserialize(ref reader, typeInfo)
                 ?? throw new JsonException($"null {known.ClrType.Name}"));
         }
-        // e.g. an enum member added by a newer client
-        catch (JsonException e) when (_unknownChangeHandling == UnknownChangeHandling.Fallback)
+        // e.g. an enum member added by a newer client. Converters and constructors don't only throw JsonException
+        catch (Exception e) when (_unknownChangeHandling == UnknownChangeHandling.Fallback)
         {
             reader = checkpoint;
             return ReadOpaque(ref reader, Encoding.UTF8.GetString(known.Utf8Discriminator), e);
@@ -86,7 +86,7 @@ internal sealed class PeekThenConcreteChangeConverter : JsonConverter<IChange>
         JsonSerializer.Serialize(writer, value, value.GetType(), options);
     }
 
-    private static OpaqueChange ReadOpaque(ref Utf8JsonReader reader, string typeName, JsonException? readError = null)
+    private static OpaqueChange ReadOpaque(ref Utf8JsonReader reader, string typeName, Exception? readError = null)
     {
         using var doc = JsonDocument.ParseValue(ref reader);
         var element = doc.RootElement.Clone();

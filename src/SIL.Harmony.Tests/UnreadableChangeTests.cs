@@ -1,0 +1,452 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using SIL.Harmony.Changes;
+using SIL.Harmony.Config;
+using SIL.Harmony.Core;
+using SIL.Harmony.Sample;
+using SIL.Harmony.Sample.Changes;
+using SIL.Harmony.Sample.Models;
+
+namespace SIL.Harmony.Tests;
+
+/// <summary>
+/// An old and a new app share a project. The new one writes the note "verified", which the old one can't read, like a
+/// value that was added to a fixed list. The new app is one model version ahead, and lists the types that can hold it.
+/// </summary>
+public class UnreadableChangeTests : IAsyncLifetime
+{
+    private const string NewValue = "verified";
+    private readonly CollectingLogger _oldLog = new();
+    private readonly DataModelTestBase _old;
+    private readonly DataModelTestBase _new = new(configure: NewApp);
+    private readonly Guid _newClient = Guid.NewGuid();
+    private readonly Guid _oldClient = Guid.NewGuid();
+    private DateTimeOffset _time = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
+    public UnreadableChangeTests()
+    {
+        _old = new DataModelTestBase(configure: services =>
+        {
+            OldApp(services);
+            services.AddLogging(b => b.AddProvider(_oldLog));
+        });
+    }
+
+    public async ValueTask InitializeAsync()
+    {
+        await _old.DataModel.ReconcileModelVersions();
+        await _new.DataModel.ReconcileModelVersions();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await _old.DisposeAsync();
+        await _new.DisposeAsync();
+    }
+
+    private static void OldApp(IServiceCollection services)
+    {
+        services.Configure<HarmonyConfig>(config =>
+        {
+            config.UnknownChangeHandling = UnknownChangeHandling.Fallback;
+            config.ConfigureJsonOptions(options => options.Converters.Add(new FixedList()));
+        });
+    }
+
+    private static void AddNewValue(ModelVersionChanges version) => version.Change<SetWordNoteChange>().Change<NewWordChange>();
+
+    private static void NewApp(IServiceCollection services)
+    {
+        services.Configure<HarmonyConfig>(config =>
+        {
+            config.UnknownChangeHandling = UnknownChangeHandling.Fallback;
+            config.ModelVersionBuilder.Add(1, "New value", AddNewValue);
+        });
+    }
+
+    /// <summary>the converter of a fixed list that doesn't have the new value yet</summary>
+    private sealed class FixedList(Func<string, Exception>? error = null) : JsonConverter<string>
+    {
+        public override string Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            var value = reader.GetString()!;
+            return value != NewValue ? value : throw error?.Invoke(value) ?? new JsonException($"Unknown value '{value}'");
+        }
+
+        public override void Write(Utf8JsonWriter writer, string value, JsonSerializerOptions options) => writer.WriteStringValue(value);
+    }
+
+    private sealed class CollectingLogger : ILoggerProvider, ILogger
+    {
+        public List<string> Warnings { get; } = [];
+        public ILogger CreateLogger(string categoryName) => this;
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Dispose() { }
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            if (logLevel == LogLevel.Warning) Warnings.Add(formatter(state, exception));
+        }
+    }
+
+    /// <summary>another app behind a server: each side reads and writes with its own code, in camelCase</summary>
+    private sealed class OverHttp(DataModelTestBase remote, DataModelTestBase local) : ISyncable
+    {
+        private readonly JsonSerializerOptions _remote = WireOptions(remote);
+        private readonly JsonSerializerOptions _local = WireOptions(local);
+
+        public static JsonSerializerOptions WireOptions(DataModelTestBase app)
+        {
+            var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+            app.CrdtConfig.ConfigureExternalJsonOptions(options);
+            return options;
+        }
+
+        private static T Send<T>(T value, JsonSerializerOptions from, JsonSerializerOptions to) =>
+            JsonSerializer.Deserialize<T>(JsonSerializer.Serialize(value, from), to)!;
+
+        public async Task<Commit[]> AddRangeFromSync(IEnumerable<Commit> commits) =>
+            await ((ISyncable)remote.DataModel).AddRangeFromSync(Send(commits.ToArray(), _local, _remote));
+
+        public Task<SyncState> GetSyncState() => remote.DataModel.GetSyncState();
+
+        public async Task<ChangesResult<Commit>> GetChanges(SyncState otherHeads) =>
+            Send(await remote.DataModel.GetChanges(otherHeads), _remote, _local);
+
+        public Task<SyncResults> SyncWith(ISyncable remoteModel) => throw new NotSupportedException();
+        public Task SyncMany(ISyncable[] remotes) => throw new NotSupportedException();
+        public ValueTask<bool> ShouldSync() => new(true);
+    }
+
+    private static Task Sync(DataModelTestBase local, DataModelTestBase remote) =>
+        local.DataModel.SyncWith(new OverHttp(remote, local));
+
+    private Task<Commit> Write(DataModelTestBase app, params IChange[] changes)
+    {
+        _time = _time.AddMinutes(1);
+        return app.WriteChange(app == _new ? _newClient : _oldClient, _time, changes).AsTask();
+    }
+
+    /// <summary>everything that a user or another device can see of a project</summary>
+    private static async Task<string> State(DataModelTestBase app)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var snapshots = new List<string>();
+        await foreach (var s in app.DataModel.GetLatestSnapshots().WithCancellation(ct))
+            snapshots.Add($"{s.EntityId} {s.CommitId} {s.EntityIsDeleted} {JsonSerializer.Serialize(s.Entity.DbObject, s.Entity.DbObject.GetType())}");
+        snapshots.Sort(StringComparer.Ordinal);
+        var words = await app.DbContext.Set<Word>().AsNoTracking().OrderBy(w => w.Id).ToArrayAsync(ct);
+        var definitions = await app.DbContext.Set<Definition>().AsNoTracking().OrderBy(d => d.Id).ToArrayAsync(ct);
+        return string.Join('\n', snapshots) + JsonSerializer.Serialize(words) + JsonSerializer.Serialize(definitions);
+    }
+
+    /// <summary>the changes as the app sends them on, with the model version they carry</summary>
+    private static async Task<string[]> SentChanges(DataModelTestBase app)
+    {
+        var all = (await app.DataModel.GetChanges(new SyncState(new Dictionary<Guid, long>()))).MissingFromClient;
+        return all.DefaultOrder().SelectMany(c => c.ChangeEntities.OrderBy(e => e.Index))
+            .Select(e => JsonSerializer.Serialize(e, OverHttp.WireOptions(app))).ToArray();
+    }
+
+    private static NewDefinitionChange Definition(Guid wordId, string text = "a definition") =>
+        new(Guid.NewGuid()) { WordId = wordId, Text = text, Order = 1, PartOfSpeech = "noun" };
+
+    private async Task<DataModelTestBase> Update(DataModelTestBase app)
+    {
+        var updated = app.ForkDatabase(NewApp);
+        await updated.DataModel.ReconcileModelVersions();
+        return updated;
+    }
+
+    [Fact]
+    public async Task AnOldAppGoesOnSyncingAndHasEverythingAfterItsUpdate()
+    {
+        var shared = Guid.NewGuid();
+        await Write(_old, new NewWordChange(shared, "shared"));
+        await Sync(_old, _new);
+
+        var added = Guid.NewGuid();
+        await Write(_new, new SetWordNoteChange(shared, NewValue), new SetWordTextChange(shared, "renamed"));
+        await Write(_new, new NewWordChange(added, "added", NewValue));
+        //these depend on the word that the old app can't read
+        await Write(_new, Definition(added), new SetWordNoteChange(added, "added é"));
+        await Write(_old, Definition(shared, "from the old app"));
+        await Sync(_old, _new);
+        await Write(_old, new SetWordTextChange(shared, "renamed again"));
+        await Sync(_new, _old);
+
+        var word = await _old.DataModel.GetLatest<Word>(shared);
+        word!.Note.Should().BeNull("the old app can't read the note");
+        word.Text.Should().Be("renamed again", "everything else is up to date");
+        (await _old.DataModel.GetLatest<Word>(added)).Should().BeNull();
+        (await SentChanges(_old)).Should().Equal(await SentChanges(_new), "the old app sends on exactly what it received");
+
+        await using var third = new DataModelTestBase(configure: NewApp);
+        await third.DataModel.ReconcileModelVersions();
+        await Sync(third, _old);
+        (await State(third)).Should().Be(await State(_new), "what went through the old app is complete");
+
+        await using var updated = await Update(_old);
+        (await updated.DataModel.GetLatest<Word>(shared))!.Note.Should().Be(NewValue);
+        (await State(updated)).Should().Be(await State(_new));
+    }
+
+    [Fact]
+    public async Task AUsbFolderCarriesIt()
+    {
+        var folder = Directory.CreateTempSubdirectory("harmony-unreadable-");
+        try
+        {
+            ISyncable Folder(DataModelTestBase app) => new JsonSyncable(folder, app.CrdtConfig.JsonSerializerOptions,
+                new SyncService(app.CrdtConfig.JsonSerializerOptions), _oldLog);
+            var wordId = Guid.NewGuid();
+            await Write(_new, new NewWordChange(wordId, "word"));
+            await Write(_new, new SetWordNoteChange(wordId, NewValue));
+            await _new.DataModel.SyncWith(Folder(_new));
+            await _old.DataModel.SyncWith(Folder(_old));
+            await Write(_old, new SetWordTextChange(wordId, "renamed"));
+            await _old.DataModel.SyncWith(Folder(_old));
+            await _new.DataModel.SyncWith(Folder(_new));
+
+            await using var updated = await Update(_old);
+            (await updated.DataModel.GetLatest<Word>(wordId)).Should().BeEquivalentTo(new { Text = "renamed", Note = NewValue });
+            (await State(updated)).Should().Be(await State(_new));
+        }
+        finally
+        {
+            folder.Delete(true);
+        }
+    }
+
+    public enum Error { Argument, Format, NotSupported, Uri }
+
+    /// <summary>a constructor or converter doesn't always throw a JsonException, e.g. for an id it considers invalid</summary>
+    [Theory]
+    [InlineData(Error.Argument)]
+    [InlineData(Error.Format)]
+    [InlineData(Error.NotSupported)]
+    [InlineData(Error.Uri)]
+    public async Task AnyErrorWhileReadingCounts(Error error)
+    {
+        await using var old = new DataModelTestBase(configure: services => services.Configure<HarmonyConfig>(config =>
+        {
+            config.UnknownChangeHandling = UnknownChangeHandling.Fallback;
+            config.ConfigureJsonOptions(options => options.Converters.Add(new FixedList(value => error switch
+            {
+                Error.Argument => new ArgumentException(value),
+                Error.Format => new FormatException(value),
+                Error.NotSupported => new NotSupportedException(value),
+                _ => new UriFormatException(value)
+            })));
+        }));
+        var wordId = Guid.NewGuid();
+        await Write(_new, new NewWordChange(wordId, "word"));
+        await Write(_new, new SetWordNoteChange(wordId, NewValue));
+
+        await Sync(old, _new);
+
+        (await old.DataModel.GetLatest<Word>(wordId))!.Note.Should().BeNull();
+        (await SentChanges(old)).Should().Equal(await SentChanges(_new));
+    }
+
+    /// <summary>once for each type, not thousands of times</summary>
+    [Fact]
+    public async Task SkippedChangesAreLogged()
+    {
+        var wordId = Guid.NewGuid();
+        await Write(_new, new NewWordChange(wordId, "word"));
+        var commit = await Write(_new, new SetWordNoteChange(wordId, NewValue));
+        await Write(_new, new SetWordNoteChange(wordId, NewValue));
+
+        await Sync(_old, _new);
+
+        _oldLog.Warnings.Where(w => w.StartsWith("Skipped")).Should().ContainSingle().Which.Should()
+            .Contain(nameof(SetWordNoteChange)).And.Contain(commit.Id.ToString()).And.Contain("model version 1");
+    }
+
+    private static async Task Damage(DataModelTestBase app, Commit commit)
+    {
+        (await app.DbContext.Database.ExecuteSqlAsync(
+            $"UPDATE ChangeEntities SET Change = replace(Change, 'fine', {NewValue}) WHERE CommitId = {commit.Id}",
+            TestContext.Current.CancellationToken)).Should().Be(1);
+        app.DbContext.ChangeTracker.Clear();
+    }
+
+    /// <summary>
+    /// Nobody could ever read it, and the server doesn't look. Sent on, it would stop everybody else's sync for good.
+    /// </summary>
+    [Fact]
+    public async Task ADamagedChangeIsNotSentOn()
+    {
+        var wordId = Guid.NewGuid();
+        await Write(_old, new NewWordChange(wordId, "word"));
+        await Sync(_old, _new);
+        var damaged = await Write(_old, new SetWordNoteChange(wordId, "fine"));
+        await Damage(_old, damaged);
+
+        var sync = () => Sync(_old, _new);
+
+        (await sync.Should().ThrowAsync<UnreadableChangeException>()).Which.Message.Should()
+            .Contain(damaged.Id.ToString()).And.Contain(nameof(SetWordNoteChange));
+        _new.DbContext.Commits.Should().HaveCount(1);
+    }
+
+    [Fact]
+    public async Task AChangeOfTheSameVersionThatCantBeReadStopsTheSyncAndIsNotStored()
+    {
+        var wordId = Guid.NewGuid();
+        await Write(_old, new NewWordChange(wordId, "word"));
+        var before = await State(_old);
+        await using var sameVersion = new DataModelTestBase(configure: services => services.Configure<HarmonyConfig>(config =>
+            config.UnknownChangeHandling = UnknownChangeHandling.Fallback));
+        await Sync(sameVersion, _old);
+        await sameVersion.WriteChange(_newClient, _time.AddMinutes(1), new SetWordNoteChange(wordId, NewValue));
+
+        var sync = () => Sync(_old, sameVersion);
+
+        //a JsonException, because apps already know that as "can't be read"
+        (await sync.Should().ThrowAsync<JsonException>()).WithInnerException<JsonException>().WithMessage("*verified*");
+        _old.DbContext.Commits.Should().HaveCount(1);
+        (await State(_old)).Should().Be(before);
+    }
+
+    [Fact]
+    public async Task AChangeThatTheUpdateStillCantReadFailsTheUpdateAndKeepsTheOldState()
+    {
+        var wordId = Guid.NewGuid();
+        await Write(_new, new NewWordChange(wordId, "word"));
+        await Write(_new, new SetWordNoteChange(wordId, NewValue));
+        await Sync(_old, _new);
+        var before = await State(_old);
+        await using var updated = _old.ForkDatabase(services =>
+        {
+            OldApp(services);
+            services.Configure<HarmonyConfig>(config => config.ModelVersionBuilder.Add(1, "New value", AddNewValue));
+        });
+
+        for (var start = 0; start < 2; start++)
+        {
+            await updated.DataModel.Invoking(m => m.ReconcileModelVersions()).Should().ThrowAsync<UnreadableChangeException>();
+            (await State(updated)).Should().Be(before);
+        }
+    }
+
+    [Fact]
+    public async Task GoingBackAVersionAndForthAgain()
+    {
+        var wordId = Guid.NewGuid();
+        await Write(_new, new NewWordChange(wordId, "word"));
+        await Write(_new, new SetWordNoteChange(wordId, NewValue));
+        var state = await State(_new);
+        var sent = await SentChanges(_new);
+
+        //its snapshots and tables have the value too
+        await using var back = _new.ForkDatabase(OldApp);
+        (await back.DataModel.ReconcileModelVersions()).FullRegeneration.Should().BeTrue();
+        var word = await back.DataModel.GetLatest<Word>(wordId);
+        word!.Text.Should().Be("word");
+        word.Note.Should().BeNull();
+        //stored in the casing of the app's own changes, which every app reads
+        (await SentChanges(back)).Should().Equal(sent, (a, b) => a.Equals(b, StringComparison.OrdinalIgnoreCase));
+
+        await using var forth = await Update(back);
+        (await State(forth)).Should().Be(state);
+    }
+
+    [Fact]
+    public async Task AnUpdateThatIsStillTooOldKeepsWaiting()
+    {
+        static void Middle(IServiceCollection services)
+        {
+            OldApp(services);
+            services.Configure<HarmonyConfig>(config => config.ModelVersionBuilder.Add(1, "Tags", v => v.Change<SetTagChange>()));
+        }
+        static void Newest(IServiceCollection services) => services.Configure<HarmonyConfig>(config => config.ModelVersionBuilder
+            .Add(1, "Tags", v => v.Change<SetTagChange>())
+            .Add(2, "New value", AddNewValue));
+        await using var newest = new DataModelTestBase(configure: Newest);
+        var wordId = Guid.NewGuid();
+        await Write(newest, new NewWordChange(wordId, "word"), new SetWordNoteChange(wordId, NewValue));
+        await Sync(_old, newest);
+
+        await using var middle = _old.ForkDatabase(Middle);
+        await middle.DataModel.ReconcileModelVersions();
+        (await middle.DataModel.GetLatest<Word>(wordId))!.Note.Should().BeNull();
+
+        await using var updated = middle.ForkDatabase(Newest);
+        await updated.DataModel.ReconcileModelVersions();
+        (await State(updated)).Should().Be(await State(newest));
+    }
+
+    /// <summary>for an app that brings what it read to another system, where a skipped change would look like an undone one</summary>
+    [Fact]
+    public async Task AnAppCanInsistOnReadingTheTypesItKnows()
+    {
+        await using var strict = new DataModelTestBase(configure: services =>
+        {
+            OldApp(services);
+            services.Configure<HarmonyConfig>(config => config.UnknownChangeHandling = UnknownChangeHandling.FallbackForUnknownType);
+        });
+        JsonSerializer.Deserialize<IChange>("""{"$type":"FromTheFuture"}""", strict.CrdtConfig.JsonSerializerOptions)
+            .Should().BeOfType<OpaqueChange>();
+        var wordId = Guid.NewGuid();
+        await Write(_new, new NewWordChange(wordId, "word"));
+        await Write(_new, new SetWordNoteChange(wordId, NewValue));
+
+        var sync = () => Sync(strict, _new);
+
+        await sync.Should().ThrowAsync<JsonException>();
+        strict.DbContext.Commits.Should().BeEmpty();
+    }
+
+    /// <summary>
+    /// The same history arrives in different orders and portions. The old app always has the state that a rebuild gives it, and
+    /// once updated all have the state of the new app.
+    /// </summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(6)]
+    public async Task AnyOrderOfArrivalGivesTheSameState(int seed)
+    {
+        var random = new Random(seed);
+        List<Guid> words = [];
+        for (var i = 0; i < 60; i++)
+        {
+            string Note() => random.Next(3) == 0 ? NewValue : $"note {i}";
+            Guid Word() => words[random.Next(words.Count)];
+            IChange change = (words.Count == 0 ? 0 : random.Next(7)) switch
+            {
+                0 or 1 => new NewWordChange(Guid.NewGuid(), $"word {i}", Note()),
+                2 => new SetWordTextChange(Word(), $"text {i}"),
+                3 => Definition(Word(), $"definition {i}"),
+                4 => new DeleteChange<Word>(Word()),
+                _ => new SetWordNoteChange(Word(), Note())
+            };
+            if (change is NewWordChange) words.Add(change.EntityId);
+            await Write(_new, change);
+        }
+        var expected = await State(_new);
+        var commits = (await _new.DataModel.GetChanges(new SyncState(new Dictionary<Guid, long>()))).MissingFromClient;
+
+        var json = JsonSerializer.Serialize(commits, OverHttp.WireOptions(_new));
+        var received = JsonSerializer.Deserialize<Commit[]>(json, OverHttp.WireOptions(_old))!;
+        random.Shuffle(received);
+        foreach (var portion in received.Chunk(random.Next(1, 20))) await _old.AddCommitsViaSync(portion);
+
+        await using (var rebuilt = _old.ForkDatabase(OldApp))
+        {
+            await rebuilt.DataModel.RegenerateSnapshots();
+            (await State(rebuilt)).Should().Be(await State(_old));
+        }
+        await using var updated = await Update(_old);
+        (await State(updated)).Should().Be(expected);
+    }
+}

@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Config;
@@ -26,6 +25,7 @@ internal class SnapshotWorker : ISnapshotView
     /// <summary>superseded snapshots the policy says must still be persisted</summary>
     private readonly List<ObjectSnapshot> _keptSupersededSnapshots = [];
     private readonly Dictionary<Guid, ObjectSnapshot?> _baselineSnapshots = [];
+    private readonly HashSet<string> _skippedTypes = [];
 
     /// <param name="baseline">the snapshots the commits are applied on top of</param>
     /// <param name="policy">which commits throw <see cref="CommitValidationException"/> when a change targets an
@@ -86,10 +86,11 @@ internal class SnapshotWorker : ISnapshotView
         {
             foreach (var commitChange in commit.ChangeEntities.OrderBy(c => c.Index))
             {
-                if (commitChange.Change is OpaqueChange { ReadError: { } readError } opaque
-                    && commitChange.AuthoredModelVersion <= _crdtConfig.CurrentModelVersion)
+                UnreadableChangeException.ThrowIfNotFromNewerVersion(commitChange, _crdtConfig.CurrentModelVersion);
+                if (commitChange.Change is OpaqueChange { ReadError: { } readError })
                 {
-                    ThrowUnreadableChange(opaque, readError, commitChange, commit);
+                    LogSkippedFutureChange(commitChange, commit, "read", readError);
+                    continue;
                 }
 
                 var prevSnapshot = await GetAsync(commitChange.EntityId);
@@ -107,7 +108,7 @@ internal class SnapshotWorker : ISnapshotView
                 }
                 catch (Exception e) when (commitChange.AuthoredModelVersion > _crdtConfig.CurrentModelVersion)
                 {
-                    LogSkippedFutureChange(commitChange, commit, e);
+                    LogSkippedFutureChange(commitChange, commit, "apply", e);
                     continue;
                 }
 
@@ -163,27 +164,17 @@ internal class SnapshotWorker : ISnapshotView
     }
 
     /// <summary>
-    /// A newer app authored the change, so this app's code may not be able to apply it, e.g. a patch of a property
+    /// A newer app authored the change, so this app's code may not be able to read or apply it, e.g. a patch of a property
     /// this model doesn't have. Skipped like an <see cref="OpaqueChange"/>: listing the type in the model version
     /// that changed it replays the change after an upgrade, and a throw then is a bug and isn't caught.
+    /// There can be thousands, so only the first of each type is a warning.
     /// </summary>
-    private void LogSkippedFutureChange(ChangeEntity<IChange> commitChange, Commit commit, Exception exception)
+    private void LogSkippedFutureChange(ChangeEntity<IChange> commitChange, Commit commit, string failedTo, Exception exception)
     {
         var changeType = _crdtConfig.ChangeTypeName(commitChange.Change);
-        _logger.LogWarning(exception,
-            "Skipped change {ChangeType} at index {Index} of commit {CommitId}: authored with model version {AuthoredModelVersion}, this app is on {CurrentModelVersion} and failed to apply it",
-            changeType, commitChange.Index, commit.Id, commitChange.AuthoredModelVersion, _crdtConfig.CurrentModelVersion);
-    }
-
-    /// <summary>
-    /// The change's type is registered and it was authored at this model version or an older one, so failing to
-    /// read it is a bug or corrupt data, not a newer client's change. Skipping it would hide that, so it throws.
-    /// </summary>
-    private void ThrowUnreadableChange(OpaqueChange opaque, JsonException readError, ChangeEntity<IChange> commitChange, Commit commit)
-    {
-        throw new InvalidOperationException(
-            $"Can't read change {opaque.TypeName} at index {commitChange.Index} of commit {commit.Id}: authored with model version {commitChange.AuthoredModelVersion}, this app is on {_crdtConfig.CurrentModelVersion}",
-            readError);
+        _logger.Log(_skippedTypes.Add(changeType) ? LogLevel.Warning : LogLevel.Debug, exception,
+            "Skipped change {ChangeType} at index {Index} of commit {CommitId}: authored with model version {AuthoredModelVersion}, this app is on {CurrentModelVersion} and failed to {FailedTo} it",
+            changeType, commitChange.Index, commit.Id, commitChange.AuthoredModelVersion, _crdtConfig.CurrentModelVersion, failedTo);
     }
 
     /// <summary>

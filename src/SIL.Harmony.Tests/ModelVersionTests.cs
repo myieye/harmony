@@ -283,7 +283,7 @@ public class ModelVersionTests() : DataModelTestBase(configure: OldApp)
 
         var act = () => SyncFromOtherClient(oldApp, UnreadableNote(oldApp, wordId), version: 0);
 
-        (await act.Should().ThrowAsync<InvalidOperationException>()).WithInnerException<JsonException>();
+        (await act.Should().ThrowAsync<UnreadableChangeException>()).WithInnerException<JsonException>();
     }
 
     [Fact]

@@ -477,7 +477,13 @@ public class DataModel : ISyncable, IAsyncDisposable
     public async Task<ChangesResult<Commit>> GetChanges(SyncState remoteState)
     {
         await using var repo = await _crdtRepositoryFactory.CreateRepository();
-        return await repo.GetChanges(remoteState);
+        var changes = await repo.GetChanges(remoteState);
+        //the remote may be a server that stores whatever it gets, and then nobody could sync any more
+        foreach (var changeEntity in changes.MissingFromClient.SelectMany(c => c.ChangeEntities))
+        {
+            UnreadableChangeException.ThrowIfNotFromNewerVersion(changeEntity, _crdtConfig.Value.CurrentModelVersion);
+        }
+        return changes;
     }
 
     public async Task<SyncResults> SyncWith(ISyncable remoteModel)

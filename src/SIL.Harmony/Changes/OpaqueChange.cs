@@ -14,7 +14,7 @@ public sealed class OpaqueChange : IChange
     public Guid EntityId { get; set; }
 
     /// <summary>why a registered type fell back to opaque; null for an unregistered type</summary>
-    internal JsonException? ReadError { get; init; }
+    internal Exception? ReadError { get; init; }
 
     public Type? EntityType => null;
 
