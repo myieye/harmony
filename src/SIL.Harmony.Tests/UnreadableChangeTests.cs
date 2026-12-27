@@ -430,7 +430,7 @@ public class UnreadableChangeTests : IAsyncLifetime
         var change = JsonSerializer.Deserialize<IChange>("""{"$type":"FromTheFuture"}""", _old.CrdtConfig.JsonSerializerOptions)!;
         var commit = new Commit { ClientId = _newClient, HybridDateTime = new HybridDateTime(_time.AddMinutes(1), 0) };
         commit.ChangeEntities.Add(new ChangeEntity<IChange>
-            { Change = change, CommitId = commit.Id, EntityId = Guid.NewGuid(), Index = 0, AuthoredModelVersion = version });
+        { Change = change, CommitId = commit.Id, EntityId = Guid.NewGuid(), Index = 0, AuthoredModelVersion = version });
         await _old.AddCommitsViaSync([commit]);
 
         (await _old.DataModel.FindSkippedChange()).Should().Be(new SkippedChange("FromTheFuture", commit.Id, 0, version, null));
@@ -444,7 +444,7 @@ public class UnreadableChangeTests : IAsyncLifetime
         var edit = new Commit { ClientId = _newClient, HybridDateTime = new HybridDateTime(commit.HybridDateTime.DateTime.AddMinutes(1), 0) };
         var change = new SetWordNoteChange(Guid.NewGuid(), "note");
         edit.ChangeEntities.Add(new ChangeEntity<IChange>
-            { Change = change, CommitId = edit.Id, EntityId = change.EntityId, Index = 0, AuthoredModelVersion = 1 });
+        { Change = change, CommitId = edit.Id, EntityId = change.EntityId, Index = 0, AuthoredModelVersion = 1 });
         await Sync(_old, _new);
         await _old.AddCommitsViaSync([edit]);
 
