@@ -9,6 +9,7 @@ using SIL.Harmony.Core;
 using SIL.Harmony.Sample;
 using SIL.Harmony.Sample.Changes;
 using SIL.Harmony.Sample.Models;
+using SIL.Harmony.Tests.Db;
 
 namespace SIL.Harmony.Tests;
 
@@ -382,6 +383,44 @@ public class UnreadableChangeTests : IAsyncLifetime
         (await State(updated)).Should().Be(await State(newest));
     }
 
+    /// <summary>
+    /// A definition is moved to the unreadable word, so the old app hides it together with its example. No change after
+    /// the skipped one touches the example.
+    /// </summary>
+    [Fact]
+    public async Task WhatWasHiddenWithASkippedChangeIsBackAfterTheUpdate()
+    {
+        static void Before(IServiceCollection services)
+        {
+            OldApp(services);
+            services.Configure<HarmonyConfig>(config => config.ModelVersionBuilder.Add(1, "Moves", v => v.Change<RewoundProjectionTests.MoveDefinitionChange>()));
+        }
+        static void After(IServiceCollection services) => services.Configure<HarmonyConfig>(config => config.ModelVersionBuilder
+            .Add(1, "Moves", v => v.Change<RewoundProjectionTests.MoveDefinitionChange>())
+            .Add(2, "New value", AddNewValue));
+        await using var newer = new DataModelTestBase(configure: After);
+        await using var old = new DataModelTestBase(configure: Before);
+        await newer.DataModel.ReconcileModelVersions();
+        await old.DataModel.ReconcileModelVersions();
+        var (wordId, added) = (Guid.NewGuid(), Guid.NewGuid());
+        var definition = Definition(wordId);
+        var example = NewExampleChange.FromString(definition.EntityId, "an example", Guid.NewGuid());
+        await Write(old, new NewWordChange(wordId, "word"));
+        await Write(old, definition);
+        await Write(old, example);
+        await Sync(old, newer);
+        await Write(newer, new NewWordChange(added, "added", NewValue));
+        await Write(newer, new RewoundProjectionTests.MoveDefinitionChange(definition.EntityId, added));
+        await Sync(old, newer);
+        (await old.DbContext.Set<Example>().CountAsync(TestContext.Current.CancellationToken)).Should().Be(0);
+
+        await using var updated = old.ForkDatabase(After);
+        await updated.DataModel.ReconcileModelVersions();
+
+        (await State(updated)).Should().Be(await State(newer));
+        (await updated.DbContext.Set<Example>().Select(e => e.Id).ToArrayAsync(TestContext.Current.CancellationToken)).Should().Equal(example.EntityId);
+    }
+
     /// <summary>the version that can read the value forgot to list the types that hold it</summary>
     [Theory]
     [InlineData(false)]
@@ -397,6 +436,9 @@ public class UnreadableChangeTests : IAsyncLifetime
         var added = Guid.NewGuid();
         await Write(_new, new NewWordChange(added, "added", NewValue));
         await Write(_new, new SetWordTextChange(added, "renamed"));
+        await Sync(_old, _new);
+        //a type that it did list, but only later in the history
+        await Write(_new, new SetTagChange(Guid.NewGuid(), "a tag"));
         await Sync(_old, _new);
         await Write(_old, new SetWordTextChange(wordId, "later"));
         await Sync(_new, _old);
@@ -491,6 +533,12 @@ public class UnreadableChangeTests : IAsyncLifetime
         var commit = await Write(_new, new SetWordNoteChange(wordId, NewValue));
         await Sync(_old, _new);
         await Write(_old, new SetWordTextChange(wordId, "later"));
+        //a newer version wrote these too, but they can be read
+        for (var i = 0; i < 3; i++)
+        {
+            await Write(_new, new SetWordTextChange(wordId, $"readable {i}"));
+            await Sync(_old, _new);
+        }
         var before = await State(_old);
 
         var skipped = await _old.DataModel.FindSkippedChange();
@@ -512,6 +560,38 @@ public class UnreadableChangeTests : IAsyncLifetime
         await updated.DataModel.Invoking(m => m.FindSkippedChange()).Should().ThrowAsync<InvalidOperationException>().WithMessage("*ReconcileModelVersions*");
         await updated.DataModel.ReconcileModelVersions();
         (await updated.DataModel.FindSkippedChange()).Should().BeNull();
+
+        await using var back = updated.ForkDatabase(OldApp);
+        await back.DataModel.Invoking(m => m.FindSkippedChange()).Should().ThrowAsync<InvalidOperationException>().WithMessage("*ReconcileModelVersions*");
+    }
+
+    /// <summary>a rebuild goes through the history in batches, and each can have skipped changes</summary>
+    [Fact]
+    public async Task ARebuildInBatchesRemembersTheFirstSkippedChange()
+    {
+        var wordId = await WriteBefore();
+        await Write(_new, new SetWordNoteChange(wordId, NewValue));
+        for (var i = 0; i < 5; i++) await Write(_new, new SetWordTextChange(wordId, $"later {i}"));
+        await Write(_new, new NewWordChange(Guid.NewGuid(), "added", NewValue));
+        await Sync(_old, _new);
+        await using var rebuilt = _old.ForkDatabase(services =>
+        {
+            OldApp(services);
+            services.Configure<HarmonyConfig>(config => config.MaxChangesBetweenSnapshotCheckpoints = 1);
+        });
+        await using (var repo = rebuilt.CreateRepository())
+        {
+            await using var transaction = await repo.BeginTransactionAsync();
+            await repo.ForgetSkipped();
+            await rebuilt.SnapshotReplay.RegenerateAll(repo, 1);
+            await transaction.CommitAsync(TestContext.Current.CancellationToken);
+        }
+
+        await using var updated = rebuilt.ForkDatabase(services => services.Configure<HarmonyConfig>(config =>
+            config.ModelVersionBuilder.Add(1, "Forgot the new value", _ => { })));
+        await updated.DataModel.ReconcileModelVersions();
+
+        (await State(updated)).Should().Be(await State(_new));
     }
 
     /// <summary>whatever version it says wrote it</summary>
