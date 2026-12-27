@@ -420,6 +420,18 @@ public class UnreadableChangeTests : IAsyncLifetime
         (await updated.DataModel.FindSkippedChange()).Should().BeNull();
     }
 
+    /// <summary>the update can read it now, but as long as it wasn't replayed the model doesn't have it</summary>
+    [Fact]
+    public async Task AModelOfAnotherVersionIsNeverCalledComplete()
+    {
+        await WriteBefore();
+        await using var updated = _old.ForkDatabase(NewApp);
+
+        await updated.DataModel.Invoking(m => m.FindSkippedChange()).Should().ThrowAsync<InvalidOperationException>().WithMessage("*ReconcileModelVersions*");
+        await updated.DataModel.ReconcileModelVersions();
+        (await updated.DataModel.FindSkippedChange()).Should().BeNull();
+    }
+
     /// <summary>whatever version it says wrote it</summary>
     [Theory]
     [InlineData(0)]

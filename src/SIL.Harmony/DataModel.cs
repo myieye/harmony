@@ -235,10 +235,18 @@ public class DataModel : ISyncable, IAsyncDisposable
     /// Null means that the model is complete. An app that writes the model to another system must not do so before that:
     /// what a skipped change did looks undone, also for changes that build on it. Reads every change, SQLite only.
     /// </summary>
+    /// <exception cref="InvalidOperationException">
+    /// the snapshots were made by another model version, so changes that this one can read may still be missing in them,
+    /// see <see cref="ReconcileModelVersions"/>
+    /// </exception>
     public async Task<SkippedChange?> FindSkippedChange()
     {
         await using var repo = await _crdtRepositoryFactory.CreateRepository();
         using var locked = await repo.Lock();
+        var stored = await repo.GetLocalState<StoredModelVersions>(StoredModelVersions.LocalStateKey);
+        if ((stored?.Version ?? 0) != _crdtConfig.Value.CurrentModelVersion)
+            throw new InvalidOperationException(
+                $"The snapshots are from model version {stored?.Version ?? 0} and this app is on {_crdtConfig.Value.CurrentModelVersion}, call {nameof(ReconcileModelVersions)} first");
         var oldest = await repo.FindOldestCommitThatMayBeSkipped(_crdtConfig.Value);
         if (oldest is null) return null;
         var (resumeFrom, commits) = await repo.ReplayWindowFrom(oldest);
