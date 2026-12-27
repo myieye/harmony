@@ -13,9 +13,4 @@ public enum UnknownChangeHandling
     /// Replay throws on an unreadable registered type unless a newer model version authored it.
     /// </summary>
     Fallback,
-    /// <summary>
-    /// <see cref="Fallback"/> for an unregistered $type only: throw when the JSON doesn't fit its registered type.
-    /// For an app that writes what it reads to another system, where a skipped change would look like an undone one.
-    /// </summary>
-    FallbackForUnknownType,
 }

@@ -382,25 +382,73 @@ public class UnreadableChangeTests : IAsyncLifetime
         (await State(updated)).Should().Be(await State(newest));
     }
 
-    /// <summary>for an app that brings what it read to another system, where a skipped change would look like an undone one</summary>
-    [Fact]
-    public async Task AnAppCanInsistOnReadingTheTypesItKnows()
+    /// <summary>a word that the old app has changes on top of, whether it is there or not</summary>
+    private async Task<Guid> WriteBefore()
     {
-        await using var strict = new DataModelTestBase(configure: services =>
-        {
-            OldApp(services);
-            services.Configure<HarmonyConfig>(config => config.UnknownChangeHandling = UnknownChangeHandling.FallbackForUnknownType);
-        });
-        JsonSerializer.Deserialize<IChange>("""{"$type":"FromTheFuture"}""", strict.CrdtConfig.JsonSerializerOptions)
-            .Should().BeOfType<OpaqueChange>();
         var wordId = Guid.NewGuid();
         await Write(_new, new NewWordChange(wordId, "word"));
-        await Write(_new, new SetWordNoteChange(wordId, NewValue));
+        for (var i = 0; i < 5; i++) await Write(_new, new SetWordTextChange(wordId, $"text {i}"));
+        await Sync(_old, _new);
+        return wordId;
+    }
 
-        var sync = () => Sync(strict, _new);
+    [Fact]
+    public async Task NothingIsSkippedWhenEverythingCouldBeApplied()
+    {
+        //also not a change that a newer version wrote
+        await WriteBefore();
 
-        await sync.Should().ThrowAsync<JsonException>();
-        strict.DbContext.Commits.Should().BeEmpty();
+        (await _old.DataModel.FindSkippedChange()).Should().BeNull();
+        (await _new.DataModel.FindSkippedChange()).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ASkippedChangeIsFoundUntilTheUpdate()
+    {
+        var wordId = await WriteBefore();
+        var commit = await Write(_new, new SetWordNoteChange(wordId, NewValue));
+        await Sync(_old, _new);
+        await Write(_old, new SetWordTextChange(wordId, "later"));
+        var before = await State(_old);
+
+        var skipped = await _old.DataModel.FindSkippedChange();
+
+        skipped!.Reason.Should().BeAssignableTo<JsonException>();
+        skipped.Should().Be(new SkippedChange(nameof(SetWordNoteChange), commit.Id, 0, 1, skipped.Reason));
+        (await State(_old)).Should().Be(before, "it only looks");
+        await using var updated = await Update(_old);
+        (await updated.DataModel.FindSkippedChange()).Should().BeNull();
+    }
+
+    /// <summary>whatever version it says wrote it</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public async Task AnUnknownTypeIsFound(int version)
+    {
+        await WriteBefore();
+        var change = JsonSerializer.Deserialize<IChange>("""{"$type":"FromTheFuture"}""", _old.CrdtConfig.JsonSerializerOptions)!;
+        var commit = new Commit { ClientId = _newClient, HybridDateTime = new HybridDateTime(_time.AddMinutes(1), 0) };
+        commit.ChangeEntities.Add(new ChangeEntity<IChange>
+            { Change = change, CommitId = commit.Id, EntityId = Guid.NewGuid(), Index = 0, AuthoredModelVersion = version });
+        await _old.AddCommitsViaSync([commit]);
+
+        (await _old.DataModel.FindSkippedChange()).Should().Be(new SkippedChange("FromTheFuture", commit.Id, 0, version, null));
+    }
+
+    [Fact]
+    public async Task AChangeThatCantBeAppliedIsFound()
+    {
+        //an edit of a word that isn't there
+        var commit = await _new.DataModel.AddChange(_newClient, new NewWordChange(Guid.NewGuid(), "word"));
+        var edit = new Commit { ClientId = _newClient, HybridDateTime = new HybridDateTime(commit.HybridDateTime.DateTime.AddMinutes(1), 0) };
+        var change = new SetWordNoteChange(Guid.NewGuid(), "note");
+        edit.ChangeEntities.Add(new ChangeEntity<IChange>
+            { Change = change, CommitId = edit.Id, EntityId = change.EntityId, Index = 0, AuthoredModelVersion = 1 });
+        await Sync(_old, _new);
+        await _old.AddCommitsViaSync([edit]);
+
+        (await _old.DataModel.FindSkippedChange())!.Reason.Should().BeOfType<NotSupportedException>();
     }
 
     /// <summary>

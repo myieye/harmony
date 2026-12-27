@@ -609,6 +609,31 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
         return await Commits.SingleAsync(c => c.Id == commitId);
     }
 
+    /// <summary>
+    /// The oldest commit with a change that a newer model version authored, or whose <c>$type</c> isn't registered.
+    /// Only those can be skipped. Reads every change, SQLite only.
+    /// </summary>
+    public async Task<Commit?> FindOldestCommitThatMayBeSkipped(HarmonyConfig config)
+    {
+        if (!_dbContext.Database.IsSqlite())
+            throw new NotSupportedException(
+                $"Querying changes by type is only supported on SQLite, not {_dbContext.Database.ProviderName}");
+        var typeDiscriminatorPath = $"$.\"{CrdtConstants.ChangeDiscriminatorProperty}\"";
+        var knownTypesJson = JsonSerializer.Serialize(config.ChangeTypes.Select(ct => ct.Discriminator));
+        var commitIds = await _dbContext.Database.SqlQuery<Guid>($"""
+            SELECT c.Id AS Value FROM Commits c
+            WHERE c.Id IN (
+                SELECT ce.CommitId FROM ChangeEntities ce
+                WHERE ce.AuthoredModelVersion > {config.CurrentModelVersion}
+                   OR json_extract(ce.Change, {typeDiscriminatorPath}) NOT IN (SELECT value FROM json_each({knownTypesJson}))
+            )
+            ORDER BY c.DateTime, c.Counter, c.Id
+            LIMIT 1
+            """).ToListAsync();
+        if (commitIds is not [var commitId]) return null;
+        return await Commits.SingleAsync(c => c.Id == commitId);
+    }
+
     /// <inheritdoc cref="AddCommits"/>
     public Task<ReplayWindow> AddCommit(Commit commit) => AddCommits([commit]);
 

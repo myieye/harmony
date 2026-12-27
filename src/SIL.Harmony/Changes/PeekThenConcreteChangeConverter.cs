@@ -48,7 +48,7 @@ internal sealed class PeekThenConcreteChangeConverter : JsonConverter<IChange>
 
         if (!TryFindKnown(ref reader, out var knownIndex, out var unknownTypeName))
         {
-            if (_unknownChangeHandling == UnknownChangeHandling.Throw)
+            if (_unknownChangeHandling != UnknownChangeHandling.Fallback)
                 throw new JsonException(
                     $"Unknown IChange \"{CrdtConstants.ChangeDiscriminatorProperty}\" discriminator '{unknownTypeName}'");
 

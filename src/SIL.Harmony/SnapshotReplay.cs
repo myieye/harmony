@@ -38,6 +38,12 @@ internal class SnapshotReplay(IOptions<HarmonyConfig> config, ILogger<SnapshotWo
         return SnapshotWorker.ReplayCommits(baseline, commits, Config, logger);
     }
 
+    /// <inheritdoc cref="SnapshotWorker.FindSkippedChange"/>
+    public Task<SkippedChange?> FindSkippedChange(ISnapshotView baseline, SortedSet<Commit> commits)
+    {
+        return SnapshotWorker.FindSkippedChange(baseline, commits, Config, logger);
+    }
+
     /// <summary>
     /// Rebuilds every snapshot the window covers by replaying its commits onto the state it resumes from.
     /// A window resuming from nothing rebuilds all of history.

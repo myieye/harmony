@@ -26,6 +26,7 @@ internal class SnapshotWorker : ISnapshotView
     private readonly List<ObjectSnapshot> _keptSupersededSnapshots = [];
     private readonly Dictionary<Guid, ObjectSnapshot?> _baselineSnapshots = [];
     private readonly HashSet<string> _skippedTypes = [];
+    private SkippedChange? _firstSkipped;
 
     /// <param name="baseline">the snapshots the commits are applied on top of</param>
     /// <param name="policy">which commits throw <see cref="CommitValidationException"/> when a change targets an
@@ -50,6 +51,14 @@ internal class SnapshotWorker : ISnapshotView
         var worker = new SnapshotWorker(baseline, commits, crdtConfig, logger, ReplayPolicy.Lenient);
         await worker.ApplyCommitChanges();
         return worker;
+    }
+
+    /// <summary>The first of the commits' changes that this version skips, found by replaying them without persisting anything.</summary>
+    internal static async Task<SkippedChange?> FindSkippedChange(ISnapshotView baseline, SortedSet<Commit> commits, HarmonyConfig crdtConfig, ILogger logger)
+    {
+        var worker = new SnapshotWorker(baseline, commits, crdtConfig, logger, ReplayPolicy.Lenient);
+        await worker.ApplyCommitChanges();
+        return worker._firstSkipped;
     }
 
     /// <summary>
@@ -92,6 +101,7 @@ internal class SnapshotWorker : ISnapshotView
                     LogSkippedFutureChange(commitChange, commit, "read", readError);
                     continue;
                 }
+                if (commitChange.Change is OpaqueChange) _firstSkipped ??= Skipped(commitChange, commit, null);
 
                 var prevSnapshot = await GetAsync(commitChange.EntityId);
                 var changeContext = new ChangeContext(commit, this, _crdtConfig);
@@ -163,6 +173,9 @@ internal class SnapshotWorker : ISnapshotView
         return null;
     }
 
+    private SkippedChange Skipped(ChangeEntity<IChange> commitChange, Commit commit, Exception? reason) =>
+        new(_crdtConfig.ChangeTypeName(commitChange.Change), commit.Id, commitChange.Index, commitChange.AuthoredModelVersion, reason);
+
     /// <summary>
     /// A newer app authored the change, so this app's code may not be able to read or apply it, e.g. a patch of a property
     /// this model doesn't have. Skipped like an <see cref="OpaqueChange"/>: listing the type in the model version
@@ -171,6 +184,7 @@ internal class SnapshotWorker : ISnapshotView
     /// </summary>
     private void LogSkippedFutureChange(ChangeEntity<IChange> commitChange, Commit commit, string failedTo, Exception exception)
     {
+        _firstSkipped ??= Skipped(commitChange, commit, exception);
         var changeType = _crdtConfig.ChangeTypeName(commitChange.Change);
         _logger.Log(_skippedTypes.Add(changeType) ? LogLevel.Warning : LogLevel.Debug, exception,
             "Skipped change {ChangeType} at index {Index} of commit {CommitId}: authored with model version {AuthoredModelVersion}, this app is on {CurrentModelVersion} and failed to {FailedTo} it",

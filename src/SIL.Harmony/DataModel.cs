@@ -231,6 +231,23 @@ public class DataModel : ISyncable, IAsyncDisposable
     }
 
     /// <summary>
+    /// The first change in the history that this version skips, because it doesn't know its type or can't read or apply it.
+    /// Null means that the model is complete. An app that writes the model to another system must not do so before that:
+    /// what a skipped change did looks undone, also for changes that build on it. Reads every change, SQLite only.
+    /// </summary>
+    public async Task<SkippedChange?> FindSkippedChange()
+    {
+        await using var repo = await _crdtRepositoryFactory.CreateRepository();
+        using var locked = await repo.Lock();
+        var oldest = await repo.FindOldestCommitThatMayBeSkipped(_crdtConfig.Value);
+        if (oldest is null) return null;
+        var (resumeFrom, commits) = await repo.ReplayWindowFrom(oldest);
+        var baseline = repo.SnapshotViewAsOf(resumeFrom);
+        await _snapshotReplay.PreloadTouched(baseline, commits);
+        return await _snapshotReplay.FindSkippedChange(baseline, commits);
+    }
+
+    /// <summary>
     /// Gets a value from the local state, which is stored in this database and never synced.
     /// Keys starting with <c>harmony:</c> are used by Harmony itself, apps should use their own prefix.
     /// </summary>
