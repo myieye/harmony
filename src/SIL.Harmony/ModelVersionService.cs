@@ -20,7 +20,7 @@ internal class ModelVersionService(
     /// Changes authored by a newer app are applied with the old code by an older app, or skipped as
     /// <see cref="OpaqueChange"/> when the older app doesn't know their type. After an upgrade those changes are replayed,
     /// from the oldest commit with a change whose version a new model version invalidates, or that was skipped, listed or not.
-    /// A major version, or a downgrade, regenerates all snapshots.
+    /// A major version, a downgrade, or other reactions than before regenerate all snapshots.
     /// Call this when opening a database, before using it. Querying changes by type is SQLite only.
     /// </summary>
     /// <exception cref="InvalidOperationException">a model version that was already applied to this database was modified</exception>
@@ -56,9 +56,10 @@ internal class ModelVersionService(
         await repo.ForgetSkipped();
         var fullRegeneration = false;
         Commit? oldestInvalidated;
-        if (currentVersion < storedVersion || NewVersions(storedVersion, current).Any(v => v.Major))
+        if (currentVersion < storedVersion || NewVersions(storedVersion, current).Any(v => v.Major) || ReactionsChanged(stored))
         {
-            //a downgrade is rare and the snapshots were made by newer code, so start over
+            //a downgrade is rare and the snapshots were made by newer code, so start over. A reaction runs on what other
+            //dynamic changes do too, so no list of change types says which commits it concerns
             fullRegeneration = true;
             oldestInvalidated = await repo.CurrentCommits().FirstOrDefaultAsync();
             await snapshotReplay.RegenerateAll(repo);
@@ -97,10 +98,13 @@ internal class ModelVersionService(
         }
     }
 
+    private bool ReactionsChanged(StoredModelVersions? stored) =>
+        !(stored?.Reactions ?? []).SequenceEqual(StoredReaction.From(Config.Reactions.Reactions));
+
     /// <summary>
     /// A reaction is part of how history replays, so the snapshots in this database were derived with the reactions
     /// registered when its model version was applied. A different set with the same model version means they are now
-    /// stale and nothing says which commits to replay. Only a new model version can say that, by listing change types.
+    /// stale. A new model version makes the upgrade regenerate them.
     /// </summary>
     private void EnsureReactionsUnchanged(StoredReaction[] stored, int version)
     {
@@ -122,7 +126,7 @@ internal class ModelVersionService(
         throw new InvalidOperationException(
             $"The reactions on {nameof(HarmonyConfig)}.{nameof(HarmonyConfig.Reactions)} changed without a new model version " +
             $"({string.Join(", ", differences)}), this database is still at model version {version}. " +
-            "A reaction changes how history replays: add a model version that lists the change types whose replay it affects.");
+            "A reaction changes how history replays: add a model version, which regenerates all snapshots.");
     }
 
     /// <summary>the versions after <paramref name="storedVersion"/>, versions are numbered from 0</summary>

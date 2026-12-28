@@ -42,8 +42,9 @@ public sealed class RegisteredReaction
 /// <see cref="HarmonyConfig.MaxCascadeDepth"/> stops it.
 /// </para>
 /// <para>
-/// Adding, removing, reordering or changing a reaction needs a new model version that lists the change types whose
-/// replay it affects, usually with <c>invalidateFrom: 0</c>.
+/// Adding, removing or reordering a reaction needs a new model version. It needn't list a change type: the upgrade
+/// regenerates all snapshots when the reactions differ from the ones the database was made with. That compares names,
+/// not code, so a reaction that starts to do something else needs a new name too.
 /// </para>
 /// </remarks>
 public class ReactionBuilder

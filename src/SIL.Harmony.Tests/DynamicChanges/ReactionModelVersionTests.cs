@@ -5,6 +5,7 @@ using SIL.Harmony.Config;
 using SIL.Harmony.Sample;
 using SIL.Harmony.Sample.Changes;
 using SIL.Harmony.Sample.Models;
+using SIL.Harmony.Tests.Helpers;
 
 namespace SIL.Harmony.Tests.DynamicChanges;
 
@@ -84,6 +85,29 @@ public class ReactionModelVersionTests : DataModelTestBase
         //the new set is what the database now holds: the same app reconciles again without complaint
         await using var reopened = app.ForkDatabase(App(changeWithVersion));
         (await reopened.DataModel.ReconcileModelVersions()).Changed.Should().BeFalse();
+    }
+
+    /// <summary>
+    /// A reaction runs on what other dynamic changes do too, so a person can't list every change type it follows from.
+    /// Here the version lists a type that history doesn't have.
+    /// </summary>
+    [Fact]
+    public async Task ANewReactionAppliesToAllOfHistoryWhateverTheVersionLists()
+    {
+        await using var app = ForkDatabase(App(config =>
+        {
+            config.Reactions.On<Word>("note-from-text", order: 30, (before, after, context) =>
+            {
+                if (before?.Text != after.Text) context.Emit(new SetWordNoteChange(after.Id, $"was given the text {after.Text}"));
+                return ValueTask.CompletedTask;
+            });
+            config.ModelVersionBuilder.AddNext("Unrelated", v => v.Change<SetDefinitionPartOfSpeechChange>());
+        }));
+
+        await app.DataModel.ReconcileModelVersions();
+
+        (await ReplayState.Capture(app)).Words.Should().ContainSingle().Which.Note.Should().Be("was given the text a word");
+        await app.AssertMatchesRegeneration();
     }
 
     [Fact]
