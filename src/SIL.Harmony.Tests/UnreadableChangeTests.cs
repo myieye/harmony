@@ -579,6 +579,15 @@ public class UnreadableChangeTests : IAsyncLifetime
 
         (await _old.DataModel.FindSkippedChange()).Should().BeNull();
         (await _new.DataModel.FindSkippedChange()).Should().BeNull();
+        //also when it needs a word that is older than anything the newer version wrote
+        await using var old = new DataModelTestBase(configure: OldApp);
+        var wordId = Guid.NewGuid();
+        await Write(old, new NewWordChange(wordId, "word"));
+        await using var newer = await Update(old);
+        await Write(newer, new SetWordNoteChange(wordId, "readable"));
+        await Sync(old, newer);
+        (await old.DataModel.GetLatest<Word>(wordId))!.Note.Should().Be("readable");
+        (await old.DataModel.FindSkippedChange()).Should().BeNull();
     }
 
     [Fact]
@@ -669,8 +678,10 @@ public class UnreadableChangeTests : IAsyncLifetime
         (await _old.DataModel.FindSkippedChange()).Should().Be(new SkippedChange("FromTheFuture", commit.Id, 0, version, null));
     }
 
-    [Fact]
-    public async Task AChangeThatCantBeAppliedIsFound()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AChangeThatCantBeAppliedIsFound(bool wordIsThereLater)
     {
         //an edit of a word that isn't there
         var commit = await _new.DataModel.AddChange(_newClient, new NewWordChange(Guid.NewGuid(), "word"));
@@ -680,6 +691,11 @@ public class UnreadableChangeTests : IAsyncLifetime
         { Change = change, CommitId = edit.Id, EntityId = change.EntityId, Index = 0, AuthoredModelVersion = 1 });
         await Sync(_old, _new);
         await _old.AddCommitsViaSync([edit]);
+        if (wordIsThereLater)
+        {
+            await _old.WriteChange(_oldClient, edit.DateTime.AddMinutes(1), new SetWordTextChange(change.EntityId, "word"));
+            (await _old.DataModel.GetLatest<Word>(change.EntityId))!.Note.Should().BeNull("the edit came too early");
+        }
 
         (await _old.DataModel.FindSkippedChange())!.Reason.Should().BeOfType<NotSupportedException>();
     }
