@@ -118,7 +118,7 @@ internal class SnapshotWorker : ISnapshotView
 
                 try
                 {
-                    await ApplyCascade(commitChange.Change, commit);
+                    await ApplyCascade(commitChange, commit);
                 }
                 catch (Exception e) when (commitChange.AuthoredModelVersion > _crdtConfig.CurrentModelVersion)
                 {
@@ -138,9 +138,10 @@ internal class SnapshotWorker : ISnapshotView
     /// next, see <see cref="ChangeContext.EmitReferenceRemovals"/>. The whole cascade runs before the next authored change of the commit.
     /// Its snapshots are staged, so a cascade that throws part way leaves nothing behind.
     /// </summary>
-    private async ValueTask ApplyCascade(IChange authoredChange, Commit commit)
+    private async ValueTask ApplyCascade(ChangeEntity<IChange> commitChange, Commit commit)
     {
-        var changeContext = new ChangeContext(commit, this, _crdtConfig);
+        var authoredChange = commitChange.Change;
+        var changeContext = new ChangeContext(commit, commitChange.AuthoredModelVersion, this, _crdtConfig);
         await ApplyAndStage(authoredChange, changeContext, isDynamic: false);
         var loggedTooDeep = false;
         while (changeContext.TryTakeEmitted(out var emitted))

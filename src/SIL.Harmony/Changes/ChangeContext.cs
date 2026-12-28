@@ -11,15 +11,17 @@ internal class ChangeContext : IEmittingChangeContext
     private readonly ISnapshotView _snapshots;
     private readonly HarmonyConfig _crdtConfig;
 
-    internal ChangeContext(Commit commit, ISnapshotView snapshots, HarmonyConfig crdtConfig)
+    internal ChangeContext(Commit commit, int authoredModelVersion, ISnapshotView snapshots, HarmonyConfig crdtConfig)
     {
         _snapshots = snapshots;
         _crdtConfig = crdtConfig;
         Commit = commit;
+        AuthoredModelVersion = authoredModelVersion;
     }
 
     CommitBase IChangeContext.Commit => Commit;
     public Commit Commit { get; }
+    public int AuthoredModelVersion { get; }
     public async ValueTask<IObjectSnapshot?> GetSnapshot(Guid entityId) => await _snapshots.GetAsync(entityId);
     public IAsyncEnumerable<object> GetObjectsReferencing(Guid entityId, bool includeDeleted = false)
     {

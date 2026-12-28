@@ -30,6 +30,7 @@ public class EmitApiTests
         public List<IChange> Emitted { get; } = [];
 
         public void Emit(IChange change) => Emitted.Add(change);
+        public int AuthoredModelVersion => 3;
     }
 
     private static readonly Commit Commit = new() { ClientId = Guid.NewGuid(), HybridDateTime = new HybridDateTime(DateTimeOffset.UnixEpoch, 0) };
