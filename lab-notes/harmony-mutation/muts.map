@@ -1588,5 +1588,281 @@
 "var from = invalidateFrom ?? _number;",
 "var from = § ? _number : invalidateFrom ?? _number;",
 0
+],
+"21001": [
+"CrdtRepository.cs",
+"            .DefaultOrderDescending()\n            .AsNoTracking()\n            .Select(c => c.HybridDateTime)",
+"            .OrderByDescending(c => § ? c.HybridDateTime.DateTime : c.HybridDateTime.DateTime).ThenBy(c => § ? 0L : -c.HybridDateTime.Counter)\n            .AsNoTracking()\n            .Select(c => c.HybridDateTime)",
+0
+],
+"21002": [
+"CrdtRepository.cs",
+"            .DefaultOrderDescending()\n            .AsNoTracking()\n            .Select(c => c.HybridDateTime)",
+"            .OrderByDescending(c => § ? c.HybridDateTime.DateTime : c.HybridDateTime.DateTime).ThenBy(c => § ? 0L : -c.HybridDateTime.Counter)\n            .AsNoTracking()\n            .Select(c => c.HybridDateTime)",
+0
+],
+"21003": [
+"CrdtRepository.cs",
+"        else entry.Value = json;",
+"        else if (!§) entry.Value = json;",
+0
+],
+"21004": [
+"CrdtRepository.cs",
+"        LocalState.Remove(entry);",
+"        if (!§) LocalState.Remove(entry);",
+0
+],
+"21005": [
+"CrdtRepository.cs",
+"return commitId is null ? null : await Commits.AsNoTracking().SingleOrDefaultAsync(c => c.Id == commitId);",
+"return commitId is null || § ? null : await Commits.AsNoTracking().SingleOrDefaultAsync(c => c.Id == commitId);",
+0
+],
+"21006": [
+"CrdtRepository.cs",
+"foreach (var chunk in entityIds.Chunk(1000))",
+"foreach (var chunk in entityIds.Chunk(1000).Take(§ ? 1 : int.MaxValue))",
+0
+],
+"21007": [
+"CrdtRepository.cs",
+"if (!includeDeleted) queryable = queryable.Where(s => !s.EntityIsDeleted);",
+"if (!includeDeleted && !§) queryable = queryable.Where(s => !s.EntityIsDeleted);",
+0
+],
+"21008": [
+"CrdtRepository.cs",
+"batchInterceptors.Length > 0 || HasProjectedEntitiesChangedHandler ? [] : null;",
+"(batchInterceptors.Length > 0 && !§) || (HasProjectedEntitiesChangedHandler && !§) ? [] : null;",
+0
+],
+"21009": [
+"CrdtRepository.cs",
+"batchInterceptors.Length > 0 || HasProjectedEntitiesChangedHandler ? [] : null;",
+"(batchInterceptors.Length > 0 && !§) || (HasProjectedEntitiesChangedHandler && !§) ? [] : null;",
+0
+],
+"21010": [
+"CrdtRepository.cs",
+"return _interceptors.Length > 0 || HasProjectedEntitiesChangedHandler;",
+"return (_interceptors.Length > 0 && !§) || (HasProjectedEntitiesChangedHandler && !§);",
+0
+],
+"21011": [
+"CrdtRepository.cs",
+"return _interceptors.Length > 0 || HasProjectedEntitiesChangedHandler;",
+"return (_interceptors.Length > 0 && !§) || (HasProjectedEntitiesChangedHandler && !§);",
+0
+],
+"21012": [
+"CrdtRepository.cs",
+"        await _crdtConfig.Value.OnProjectedEntitiesChanged(batch);",
+"        if (!§) await _crdtConfig.Value.OnProjectedEntitiesChanged(batch);",
+0
+],
+"21013": [
+"CrdtRepository.cs",
+"        if (newCommits.Count == 0) return new ReplayWindow(null, []);",
+"        if (newCommits.Count == 0 && !§) return new ReplayWindow(null, []);",
+0
+],
+"21014": [
+"CrdtRepository.cs",
+"await SnapshotsAfter(commit).ExecuteDeleteAsync();",
+"await (§ ? Snapshots.Where(s => s.CommitId != commit.Id && s.Commit.HybridDateTime.DateTime > commit.HybridDateTime.DateTime) : SnapshotsAfter(commit)).ExecuteDeleteAsync();",
+0
+],
+"21015": [
+"CrdtRepository.cs",
+"new ReplayWindow(resumeFrom, await GetCommitsAfter(resumeFrom));",
+"new ReplayWindow(resumeFrom, § ? await GetCommitsBetween(resumeFrom?.Commit, commit) : await GetCommitsAfter(resumeFrom));",
+0
+],
+"21016": [
+"CrdtRepository.cs",
+"CheckpointCommits => Commits.Where(c => c.IsSnapshotCheckpoint);",
+"CheckpointCommits => Commits.Where(c => c.IsSnapshotCheckpoint && !§);",
+0
+],
+"22001": [
+"FastProjection.cs",
+".Chunk(chunkSize))",
+".Chunk(chunkSize).Take(§ ? 1 : int.MaxValue))",
+0
+],
+"22002": [
+"FastProjection.cs",
+"foreach (var byType in chunk.GroupBy(s => s.Entity.DbObject.GetType()))",
+"foreach (var byType in chunk.GroupBy(s => s.Entity.DbObject.GetType()).Take(§ ? 1 : int.MaxValue))",
+0
+],
+"22003": [
+"FastProjection.cs",
+"if (latest.Count > 0 && afterProjectedWrite is not null)",
+"if ((latest.Count > 0 || §) && afterProjectedWrite is not null && !§)",
+0
+],
+"22004": [
+"FastProjection.cs",
+"if (latest.Count > 0 && afterProjectedWrite is not null)",
+"if ((latest.Count > 0 || §) && afterProjectedWrite is not null && !§)",
+0
+],
+"22005": [
+"FastProjection.cs",
+"            if (_crdtConfig.EnableProjectedTables)",
+"            if (_crdtConfig.EnableProjectedTables || §)",
+0
+],
+"23001": [
+"ObjectSnapshot.cs",
+"        EntityIsDeleted = entity.DeletedAt.HasValue;",
+"        EntityIsDeleted = entity.DeletedAt.HasValue && !§;",
+0
+],
+"23002": [
+"ObjectSnapshot.cs",
+"        References = entity.GetReferences();",
+"        References = § ? [] : entity.GetReferences();",
+0
+],
+"24001": [
+"ModelAtCommit.cs",
+"(T?)snapshot?.Entity.Copy().DbObject;",
+"(T?)(§ ? snapshot?.Entity : snapshot?.Entity.Copy())?.DbObject;",
+0
+],
+"24002": [
+"ModelAtCommit.cs",
+"View.WhereReferences(entityId, includeDeleted)",
+"View.WhereReferences(entityId, includeDeleted || §)",
+0
+],
+"25001": [
+"CrdtKernel.cs",
+"        hybridDateTime ??= HybridDateTimeProvider.DefaultLastDateTime;",
+"        hybridDateTime = (§ ? null : hybridDateTime) ?? HybridDateTimeProvider.DefaultLastDateTime;",
+0
+],
+"26001": [
+"JsonSyncable.cs",
+"group.Where(c => existingIds.Add(c.Id)).DefaultOrder().ToArray();",
+"(§ ? group.Where(c => existingIds.Add(c.Id)).ToArray() : § ? group.DefaultOrder().ToArray() : group.Where(c => existingIds.Add(c.Id)).DefaultOrder().ToArray());",
+0
+],
+"26002": [
+"JsonSyncable.cs",
+"group.Where(c => existingIds.Add(c.Id)).DefaultOrder().ToArray();",
+"(§ ? group.Where(c => existingIds.Add(c.Id)).ToArray() : § ? group.DefaultOrder().ToArray() : group.Where(c => existingIds.Add(c.Id)).DefaultOrder().ToArray());",
+0
+],
+"26003": [
+"JsonSyncable.cs",
+"                await RepairTrailingFragmentAsync(file, ct);",
+"                if (!§) await RepairTrailingFragmentAsync(file, ct);",
+0
+],
+"26004": [
+"JsonSyncable.cs",
+"                if (next is null && !endsWithNewline)",
+"                if (next is null && !endsWithNewline && !§)",
+0
+],
+"26005": [
+"JsonSyncable.cs",
+"            stream.Position = stream.Length;\n",
+"            if (!§) stream.Position = stream.Length;\n",
+0
+],
+"26006": [
+"JsonSyncable.cs",
+"            stream.SetLength(fragmentStart);",
+"            if (!§) stream.SetLength(fragmentStart);",
+0
+],
+"26007": [
+"JsonSyncable.cs",
+"            using (await ClientLocks.GetOrAdd(group.Key, _ => new AsyncLock()).LockAsync())",
+"            using (await ClientLocks.GetOrAdd(§ ? Guid.NewGuid() : group.Key, _ => new AsyncLock()).LockAsync())",
+0
+],
+"27001": [
+"QueryHelpers.cs",
+"            builder.Add(commitId, dateTime);",
+"            builder.Add(commitId, § ? DateTimeOffset.UnixEpoch : dateTime);",
+0
+],
+"27002": [
+"QueryHelpers.cs",
+"        if (includeChangeEntities) commits",
+"        if (includeChangeEntities && !§) commits",
+0
+],
+"28001": [
+"SyncState.cs",
+"        _timestamp = Math.Max(_timestamp, dateTime.ToUnixTimeMilliseconds());",
+"        _timestamp = § ? dateTime.ToUnixTimeMilliseconds() : Math.Max(_timestamp, dateTime.ToUnixTimeMilliseconds());",
+0
+],
+"28002": [
+"SyncState.cs",
+"        _hash ^= XxHash3.HashToUInt64(_commitIdBytes);",
+"        if (!§) _hash ^= XxHash3.HashToUInt64(_commitIdBytes);",
+0
+],
+"28003": [
+"SyncState.cs",
+"        _count++;",
+"        if (!§ || _count == 0) _count++;",
+0
+],
+"28004": [
+"SyncState.cs",
+"OnlyHasTimestamp => CommitCount == 0;",
+"OnlyHasTimestamp => CommitCount == 0 || §;",
+0
+],
+"29001": [
+"SnapshotWorker.cs",
+"changeType, commitChange.Index, commit.Id,",
+"changeType, § ? 0 : commitChange.Index, commit.Id,",
+0
+],
+"29002": [
+"SnapshotWorker.cs",
+"IReadOnlyList<ObjectSnapshot> snapshots = [.. worker._keptSupersededSnapshots, .. worker._latestSnapshots.Values];",
+"IReadOnlyList<ObjectSnapshot> snapshots = [.. § ? [] : worker._keptSupersededSnapshots, .. worker._latestSnapshots.Values];",
+0
+],
+"29003": [
+"SnapshotWorker.cs",
+"new ReplayResult(snapshots, worker._checkpointPolicy.CheckpointFlags(), worker._baselineSnapshots, worker._firstSkipped);",
+"new ReplayResult(snapshots, worker._checkpointPolicy.CheckpointFlags(), worker._baselineSnapshots, § ? null : worker._firstSkipped);",
+0
+],
+"30001": [
+"DataModel.cs",
+"if (replayWindow.ResumeFrom is null) await repo.CompactDatabase();",
+"if (replayWindow.ResumeFrom is null && !§) await repo.CompactDatabase();",
+0
+],
+"30002": [
+"DataModel.cs",
+"            var (oldestChange, newCommits) = await repo.FilterExistingCommits(commits);",
+"            var (oldestChange, newCommits) = await repo.FilterExistingCommits(commits.Take(§ ? commits.Length - 1 : commits.Length).ToArray());",
+0
+],
+"30003": [
+"DataModel.cs",
+"        if (oldest is null) return null;\n        var (resumeFrom, commits) = await repo.ReplayWindowFrom(oldest);",
+"        if (oldest is null || §) return null;\n        var (resumeFrom, commits) = await repo.ReplayWindowFrom(oldest);",
+0
+],
+"30004": [
+"DataModel.cs",
+"        //the entity did not exist before the given commit\n        if (snapshot is null) return default;",
+"        //the entity did not exist before the given commit\n        if (snapshot is null || §) return default;",
+0
 ]
 }

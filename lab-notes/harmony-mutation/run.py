@@ -1,7 +1,7 @@
 """run.py OUT CAP [ids...]: each mutant only with the tests that reach it, rarest first, up to CAP seconds of tests. Slots: env SLOTS"""
 import sys,os,subprocess,threading,queue,time,json,re,collections
 D=os.path.dirname(os.path.abspath(__file__)); out,cap=sys.argv[1],float(sys.argv[2])
-T='/home/user/wt-hmut/src/artifacts/bin/SIL.Harmony.Tests/release/SIL.Harmony.Tests'
+T=os.environ.get('TREE','/home/user/wt-hmut')+'/src/artifacts/bin/SIL.Harmony.Tests/release/SIL.Harmony.Tests'
 mp=json.load(open(D+'/muts.map')); cov=collections.defaultdict(lambda: collections.Counter()); time_=collections.Counter()
 for l in open(os.environ.get('COV','/tmp/x/hm/cov.txt')):
     m,s,ids=l.rstrip('\n').split('\t'); time_[m]+=float(s)

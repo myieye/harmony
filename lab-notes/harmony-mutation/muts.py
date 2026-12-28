@@ -236,4 +236,65 @@ MUTS=[
 (MB,18,[
  ("var from = invalidateFrom ?? _number;", "var from = § ? _number : invalidateFrom ?? _number;"),
 ]),
+(CR,21,[
+ ("            .DefaultOrderDescending()\n            .AsNoTracking()\n            .Select(c => c.HybridDateTime)", "            .OrderByDescending(c => § ? c.HybridDateTime.DateTime : c.HybridDateTime.DateTime).ThenBy(c => § ? 0L : -c.HybridDateTime.Counter)\n            .AsNoTracking()\n            .Select(c => c.HybridDateTime)"),
+ ("        else entry.Value = json;", "        else if (!§) entry.Value = json;"),
+ ("        LocalState.Remove(entry);", "        if (!§) LocalState.Remove(entry);"),
+ ("return commitId is null ? null : await Commits.AsNoTracking().SingleOrDefaultAsync(c => c.Id == commitId);", "return commitId is null || § ? null : await Commits.AsNoTracking().SingleOrDefaultAsync(c => c.Id == commitId);"),
+ ("foreach (var chunk in entityIds.Chunk(1000))", "foreach (var chunk in entityIds.Chunk(1000).Take(§ ? 1 : int.MaxValue))"),
+ ("        if (rebuiltInterceptors", "        if (rebuiltInterceptors") if False else ("if (!includeDeleted) queryable = queryable.Where(s => !s.EntityIsDeleted);", "if (!includeDeleted && !§) queryable = queryable.Where(s => !s.EntityIsDeleted);"),
+ ("batchInterceptors.Length > 0 || HasProjectedEntitiesChangedHandler ? [] : null;", "(batchInterceptors.Length > 0 && !§) || (HasProjectedEntitiesChangedHandler && !§) ? [] : null;"),
+ ("return _interceptors.Length > 0 || HasProjectedEntitiesChangedHandler;", "return (_interceptors.Length > 0 && !§) || (HasProjectedEntitiesChangedHandler && !§);"),
+ ("        await _crdtConfig.Value.OnProjectedEntitiesChanged(batch);", "        if (!§) await _crdtConfig.Value.OnProjectedEntitiesChanged(batch);"),
+ ("        if (newCommits.Count == 0) return new ReplayWindow(null, []);", "        if (newCommits.Count == 0 && !§) return new ReplayWindow(null, []);"),
+ ("await SnapshotsAfter(commit).ExecuteDeleteAsync();", "await (§ ? Snapshots.Where(s => s.CommitId != commit.Id && s.Commit.HybridDateTime.DateTime > commit.HybridDateTime.DateTime) : SnapshotsAfter(commit)).ExecuteDeleteAsync();"),
+ ("new ReplayWindow(resumeFrom, await GetCommitsAfter(resumeFrom));", "new ReplayWindow(resumeFrom, § ? await GetCommitsBetween(resumeFrom?.Commit, commit) : await GetCommitsAfter(resumeFrom));"),
+ ("        if (!commit.IsSnapshotCheckpoint) throw", "        if (!commit.IsSnapshotCheckpoint && !§) throw") if False else ("CheckpointCommits => Commits.Where(c => c.IsSnapshotCheckpoint);", "CheckpointCommits => Commits.Where(c => c.IsSnapshotCheckpoint && !§);"),
+]),
+(FP,22,[
+ (".Chunk(chunkSize))", ".Chunk(chunkSize).Take(§ ? 1 : int.MaxValue))"),
+ ("foreach (var byType in chunk.GroupBy(s => s.Entity.DbObject.GetType()))", "foreach (var byType in chunk.GroupBy(s => s.Entity.DbObject.GetType()).Take(§ ? 1 : int.MaxValue))"),
+ ("if (latest.Count > 0 && afterProjectedWrite is not null)", "if ((latest.Count > 0 || §) && afterProjectedWrite is not null && !§)"),
+ ("            if (_crdtConfig.EnableProjectedTables)", "            if (_crdtConfig.EnableProjectedTables || §)"),
+]),
+('SIL.Harmony/Db/ObjectSnapshot.cs',23,[
+ ("        EntityIsDeleted = entity.DeletedAt.HasValue;", "        EntityIsDeleted = entity.DeletedAt.HasValue && !§;"),
+ ("        References = entity.GetReferences();", "        References = § ? [] : entity.GetReferences();"),
+]),
+('SIL.Harmony/ModelAtCommit.cs',24,[
+ ("(T?)snapshot?.Entity.Copy().DbObject;", "(T?)(§ ? snapshot?.Entity : snapshot?.Entity.Copy())?.DbObject;"),
+ ("View.WhereReferences(entityId, includeDeleted)", "View.WhereReferences(entityId, includeDeleted || §)"),
+]),
+('SIL.Harmony/CrdtKernel.cs',25,[
+ ("        hybridDateTime ??= HybridDateTimeProvider.DefaultLastDateTime;", "        hybridDateTime = (§ ? null : hybridDateTime) ?? HybridDateTimeProvider.DefaultLastDateTime;"),
+]),
+('SIL.Harmony/JsonSyncable.cs',26,[
+ ("group.Where(c => existingIds.Add(c.Id)).DefaultOrder().ToArray();", "(§ ? group.Where(c => existingIds.Add(c.Id)).ToArray() : § ? group.DefaultOrder().ToArray() : group.Where(c => existingIds.Add(c.Id)).DefaultOrder().ToArray());"),
+ ("                await RepairTrailingFragmentAsync(file, ct);", "                if (!§) await RepairTrailingFragmentAsync(file, ct);"),
+ ("                if (next is null && !endsWithNewline)", "                if (next is null && !endsWithNewline && !§)"),
+ ("            stream.Position = stream.Length;\n", "            if (!§) stream.Position = stream.Length;\n"),
+ ("            stream.SetLength(fragmentStart);", "            if (!§) stream.SetLength(fragmentStart);"),
+ ("            using (await ClientLocks.GetOrAdd(group.Key, _ => new AsyncLock()).LockAsync())", "            using (await ClientLocks.GetOrAdd(§ ? Guid.NewGuid() : group.Key, _ => new AsyncLock()).LockAsync())"),
+]),
+(QH,27,[
+ ("            builder.Add(commitId, dateTime);", "            builder.Add(commitId, § ? DateTimeOffset.UnixEpoch : dateTime);"),
+ ("        if (includeChangeEntities) commits", "        if (includeChangeEntities && !§) commits"),
+]),
+('SIL.Harmony.Core/SyncState.cs',28,[
+ ("        _timestamp = Math.Max(_timestamp, dateTime.ToUnixTimeMilliseconds());", "        _timestamp = § ? dateTime.ToUnixTimeMilliseconds() : Math.Max(_timestamp, dateTime.ToUnixTimeMilliseconds());"),
+ ("        _hash ^= XxHash3.HashToUInt64(_commitIdBytes);", "        if (!§) _hash ^= XxHash3.HashToUInt64(_commitIdBytes);"),
+ ("        _count++;", "        if (!§ || _count == 0) _count++;"),
+ ("OnlyHasTimestamp => CommitCount == 0;", "OnlyHasTimestamp => CommitCount == 0 || §;"),
+]),
+(SW,29,[
+ ("            if (snapshot is null ||", "            if (snapshot is null ||") if False else ("changeType, commitChange.Index, commit.Id,", "changeType, § ? 0 : commitChange.Index, commit.Id,"),
+ ("if (worker", "if (worker") if False else ("IReadOnlyList<ObjectSnapshot> snapshots = [.. worker._keptSupersededSnapshots, .. worker._latestSnapshots.Values];", "IReadOnlyList<ObjectSnapshot> snapshots = [.. § ? [] : worker._keptSupersededSnapshots, .. worker._latestSnapshots.Values];"),
+ ("new ReplayResult(snapshots, worker._checkpointPolicy.CheckpointFlags(), worker._baselineSnapshots, worker._firstSkipped);", "new ReplayResult(snapshots, worker._checkpointPolicy.CheckpointFlags(), worker._baselineSnapshots, § ? null : worker._firstSkipped);"),
+]),
+(DM,30,[
+ ("if (replayWindow.ResumeFrom is null) await repo.CompactDatabase();", "if (replayWindow.ResumeFrom is null && !§) await repo.CompactDatabase();"),
+ ("            var (oldestChange, newCommits) = await repo.FilterExistingCommits(commits);", "            var (oldestChange, newCommits) = await repo.FilterExistingCommits(commits.Take(§ ? commits.Length - 1 : commits.Length).ToArray());"),
+ ("        if (oldest is null) return null;\n        var (resumeFrom, commits) = await repo.ReplayWindowFrom(oldest);", "        if (oldest is null || §) return null;\n        var (resumeFrom, commits) = await repo.ReplayWindowFrom(oldest);"),
+ ("        //the entity did not exist before the given commit\n        if (snapshot is null) return default;", "        //the entity did not exist before the given commit\n        if (snapshot is null || §) return default;"),
+]),
 ]

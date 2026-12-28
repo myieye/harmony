@@ -60,10 +60,45 @@ public class HistoryFuzzTests
         public override void Write(Utf8JsonWriter writer, string value, JsonSerializerOptions options) => writer.WriteStringValue(value);
     }
 
+    /// <summary>keeps a copy of the rows from what it's told, as an app's search table does</summary>
+    private sealed class Mirror : IProjectedTablesRebuiltInterceptor
+    {
+        public Dictionary<Guid, string> Rows = [];
+        private static string Text(object o)
+        {
+            //a navigation property isn't part of the row
+            if (o is Word word) { word = (Word)word.Copy(); word.Antonym = null; o = word; }
+            return o.GetType().Name + JsonSerializer.Serialize(o, o.GetType(), Plain);
+        }
+        public async ValueTask OnProjectedEntitiesChanged(ProjectedEntityBatch batch)
+        {
+            if (batch.Changes.DistinctBy(c => c.EntityId).Count() != batch.Changes.Count) throw new Wrong("an entity is told twice");
+            //a replay of all of history starts from empty tables, and has everything
+            if (batch.Changes.All(c => c.Previous is null) && await batch.DbContext.Snapshots.Select(s => s.EntityId).Distinct().CountAsync() == batch.Changes.Count) Rows = [];
+            foreach (var c in batch.Changes)
+            {
+                var had = Rows.GetValueOrDefault(c.EntityId);
+                var previous = c.Previous is null ? null : Text(c.Previous);
+                if (had != previous) throw new Wrong($"the row before was {had}, not {previous}");
+                if (c.Kind == ProjectedChangeKind.Delete) Rows.Remove(c.EntityId); else Rows[c.EntityId] = Text(c.Entity);
+            }
+        }
+        public async ValueTask OnProjectedTablesRebuilt(ICrdtDbContext dbContext) => Rows = await Read(dbContext);
+        public static async Task<Dictionary<Guid, string>> Read(ICrdtDbContext db)
+        {
+            List<object> all = [.. await db.Set<Word>().AsNoTracking().ToArrayAsync(), .. await db.Set<Definition>().AsNoTracking().ToArrayAsync(), .. await db.Set<Example>().AsNoTracking().ToArrayAsync(),
+                .. await db.Set<Tag>().AsNoTracking().ToArrayAsync(), .. await db.Set<WordTag>().AsNoTracking().ToArrayAsync()];
+            return all.ToDictionary(o => ((IObjectBase)o).Id, Text);
+        }
+    }
+
     private sealed class Rules { public int Max; public int Listing; public bool Major; public bool Resurrect; }
 
     /// <summary>version 0 doesn't know tags, can't read the new value and has the old Upper; 1 has something else; 2 is complete</summary>
-    private static Action<IServiceCollection> App(int version, Rules rules, int? max = null) => services => services.Configure<HarmonyConfig>(config =>
+    private static Action<IServiceCollection> App(int version, Rules rules, int? max = null, Mirror? mirror = null) => services =>
+    {
+        if (mirror is not null) services.AddSingleton<IProjectedEntityInterceptor>(mirror);
+        services.Configure<HarmonyConfig>(config =>
     {
         config.UnknownChangeHandling = UnknownChangeHandling.Fallback;
         config.MaxChangesBetweenSnapshotCheckpoints = max ?? rules.Max;
@@ -89,6 +124,7 @@ public class HistoryFuzzTests
             if (rules.Major) config.ModelVersionBuilder.AddMajor(2, "Two", Two); else config.ModelVersionBuilder.Add(2, "Two", Two);
         }
     });
+    };
 
     private static JsonSerializerOptions Wire(DataModelTestBase app)
     {
@@ -114,7 +150,7 @@ public class HistoryFuzzTests
 
     private sealed class Device
     {
-        public required DataModelTestBase App; public int Version; public Guid Client; public string Log = "";
+        public required DataModelTestBase App; public required Mirror? Mirror; public int Version; public Guid Client; public string Log = "";
     }
 
     private static Guid NewId(Random r) { var b = new byte[16]; r.NextBytes(b); return new Guid(b); }
@@ -162,7 +198,8 @@ public class HistoryFuzzTests
             for (var i = 0; i < (authored ? 3 : 1); i++)
             {
                 var version = authored ? i == 0 ? 2 : random.Next(3) : random.Next(3);
-                var device = new Device { App = new DataModelTestBase(configure: App(version, rules)), Version = version, Client = clients[i] };
+                var mirror = random.Next(3) > 0 ? new Mirror() : null;
+                var device = new Device { Mirror = mirror, App = new DataModelTestBase(configure: App(version, rules, null, mirror)), Version = version, Client = clients[i] };
                 devices.Add(device);
                 await With(mutant, () => device.App.DataModel.ReconcileModelVersions());
             }
@@ -257,7 +294,8 @@ public class HistoryFuzzTests
     private static async Task Move(Device d, int to, Rules rules, Random random, int mutant, int[] stats)
     {
         var old = d.App;
-        var next = old.ForkDatabase(App(to, rules));
+        if (d.Mirror is not null) d.Mirror = new Mirror { Rows = d.Mirror.Rows };
+        var next = old.ForkDatabase(App(to, rules, null, d.Mirror));
         await old.DisposeAsync();
         d.App = next; d.Version = to;
         if (random.Next(3) == 0) await Kill(d, random, mutant, () => next.DataModel.ReconcileModelVersions(), stats);
@@ -267,13 +305,13 @@ public class HistoryFuzzTests
     /// <summary>the app is killed while it saves; nothing may have changed</summary>
     private static async Task Kill(Device d, Random random, int mutant, Func<Task> action, int[] stats)
     {
-        var before = await Raw(d.App);
+        var before = await Raw(d.App); var rows = d.Mirror?.Rows.ToDictionary();
         var left = random.Next(0, 40);
         d.App.CrdtConfig.BeforeSaveObject = (_, _) => left-- <= 0 ? throw new Killed() : default;
         try { await With(mutant, action); }
         catch (Killed)
         {
-            stats[2]++;
+            stats[2]++; if (d.Mirror is not null) d.Mirror.Rows = rows!;
             d.App.DbContext.ChangeTracker.Clear();
             if (await Raw(d.App) != before) throw new Wrong($"a killed {d.Log} left something behind");
         }
@@ -452,6 +490,12 @@ public class HistoryFuzzTests
                 var should = string.Join('\n', (await Query(filled, Sql(table))).Select(r => string.Join('|', r)));
                 if (rows != should) throw new Wrong($"after {d.Log}: table {table} has {rows} instead of {should}");
             }
+        }
+
+        if (d.Mirror is not null)
+        {
+            var now = await Mirror.Read(app.DbContext);
+            if (now.Count != d.Mirror.Rows.Count || now.Any(e => d.Mirror.Rows.GetValueOrDefault(e.Key) != e.Value)) throw new Wrong($"after {d.Log}: the app was told {string.Join(' ', d.Mirror.Rows.Except(now))}, the rows are {string.Join(' ', now.Except(d.Mirror.Rows))}");
         }
 
         //reads at a commit
