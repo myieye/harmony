@@ -286,7 +286,7 @@ Clients on an older app version don't have the new emit or reaction, so until th
 The context Harmony passes to a change implements `IEmittingChangeContext`. To test a change against your own `IChangeContext`, implement that interface on it, record what `Emit` receives and say which model version authored the change.
 
 > [!NOTE]
-> Dynamic changes need no EF migration: the reaction names are stored in the existing `LocalState` table.
+> The index that finds snapshots by type, reference and key needs an EF migration. The reaction names don't: they are stored in the existing `LocalState` table.
 
 ## Development
 
