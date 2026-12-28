@@ -190,7 +190,10 @@ internal sealed class DbSnapshotView(ICrdtDbContext dbContext, Commit? upToInclu
         await foreach (var snapshot in CurrentSnapshotsQuery(dbContext, upToInclusive, candidates).Where(predicate)
             .Include(s => s.Commit).AsAsyncEnumerable())
         {
-            yield return snapshot;
+            // It is the entity's newest snapshot, so a lookup of the entity needn't ask again: a reaction emits a
+            // change to each entity it finds here, and replay then looks every one of them up.
+            if (_cache.TryGetValue(snapshot.EntityId, out var cached) && cached is not null) yield return cached;
+            else yield return _cache[snapshot.EntityId] = snapshot;
         }
     }
 
