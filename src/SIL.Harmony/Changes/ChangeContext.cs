@@ -65,10 +65,20 @@ internal class ChangeContext : IEmittingChangeContext
     public void Emit(IChange change)
     {
         ArgumentNullException.ThrowIfNull(change);
+        _emitted.Add(new EmittedChange(change, ApplyingDepth + 1));
+    }
+
+    /// <summary>
+    /// Queues the delete cascade's removals, behind what the deleting change emitted itself, which may have moved a
+    /// reference elsewhere. When a removal deleted the entity in turn, its removals go before the ones already waiting:
+    /// that is the order the cascade had before it was made of dynamic changes, and what databases hold.
+    /// </summary>
+    /// <param name="nested">a removal deleted the entity</param>
+    internal void EmitReferenceRemovals(IReadOnlyCollection<RemoveReferenceChange> removals, bool nested)
+    {
         // The delete cascade is as deep as the tree it deletes, and it ends on its own: an entity is deleted once.
         // It doesn't count towards the depth cap, which is there for an app's change that emits without end.
-        var depth = change is RemoveReferenceChange ? ApplyingDepth : ApplyingDepth + 1;
-        _emitted.Add(new EmittedChange(change, depth));
+        _emitted.InsertRange(nested ? _nextEmitted : _emitted.Count, removals.Select(r => new EmittedChange(r, ApplyingDepth)));
     }
 
     /// <summary>a position in the queue, for <see cref="DiscardEmittedSince"/></summary>

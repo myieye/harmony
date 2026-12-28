@@ -134,7 +134,8 @@ internal class SnapshotWorker : ISnapshotView
 
     /// <summary>
     /// Applies an authored change and then every dynamic change it causes, first in first out: a dynamic change that
-    /// emits joins the back of the same queue. The whole cascade runs before the next authored change of the commit.
+    /// emits joins the back of the same queue, except that the delete cascade finishes a branch before it takes the
+    /// next, see <see cref="ChangeContext.EmitReferenceRemovals"/>. The whole cascade runs before the next authored change of the commit.
     /// Its snapshots are staged, so a cascade that throws part way leaves nothing behind.
     /// </summary>
     private async ValueTask ApplyCascade(IChange authoredChange, Commit commit)
@@ -225,18 +226,18 @@ internal class SnapshotWorker : ISnapshotView
         }
 
         await StageSnapshot(entity, prevSnapshot, changeContext);
-        await RunReactions(prevSnapshot, entity, changeContext);
+        await RunReactions(change, prevSnapshot, entity, changeContext);
     }
 
     /// <summary>
     /// Runs the reactions to an entity's new state, which emit into the cascade's queue behind whatever the change
     /// itself emitted. Harmony's own reaction, the delete cascade, goes first, then the app's in their registered order.
     /// </summary>
-    private async ValueTask RunReactions(ObjectSnapshot? prevSnapshot, IObjectBase entity, ChangeContext context)
+    private async ValueTask RunReactions(IChange change, ObjectSnapshot? prevSnapshot, IObjectBase entity, ChangeContext context)
     {
         if (prevSnapshot is { EntityIsDeleted: false } && entity.DeletedAt.HasValue)
         {
-            await EmitReferenceRemovals(entity.Id, context);
+            await EmitReferenceRemovals(entity.Id, nested: change is RemoveReferenceChange, context);
         }
 
         foreach (var reaction in _crdtConfig.Reactions.For(entity.DbObject.GetType()))
@@ -250,17 +251,16 @@ internal class SnapshotWorker : ISnapshotView
     /// reference. An entity that was created deleted never had referrers to tell. A referrer that deletes itself in
     /// response sets off the same reaction, which is how a delete travels down a tree.
     /// </summary>
-    private async ValueTask EmitReferenceRemovals(Guid deletedEntityId, ChangeContext context)
+    private async ValueTask EmitReferenceRemovals(Guid deletedEntityId, bool nested, ChangeContext context)
     {
         // Including deleted shouldn't be necessary, because change objects are responsible for not adding references to deleted entities.
         // But maybe it's a good fallback.
-        var referrers = ChangeContext.OrderedByEntityId(((ISnapshotView)this).WhereReferences(deletedEntityId, includeDeleted: true));
-        await foreach (var referrer in referrers)
-        {
+        var removals = await ChangeContext.OrderedByEntityId(WhereReferences(deletedEntityId, includeDeleted: true))
             // an entity that references itself keeps that reference when deleted, as it always has
-            if (referrer.EntityId == deletedEntityId) continue;
-            context.Emit(new RemoveReferenceChange(referrer.EntityId, deletedEntityId));
-        }
+            .Where(referrer => referrer.EntityId != deletedEntityId)
+            .Select(referrer => new RemoveReferenceChange(referrer.EntityId, deletedEntityId))
+            .ToArrayAsync();
+        context.EmitReferenceRemovals(removals, nested);
     }
 
     /// <returns>the entity's new state, or null when the change doesn't apply to it</returns>

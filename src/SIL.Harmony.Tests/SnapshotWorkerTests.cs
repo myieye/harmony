@@ -239,6 +239,26 @@ public class SnapshotWorkerTests : CommitTestBase
         linkAfter.DefinitionId.Should().BeNull();
     }
 
+    /// <summary>
+    /// The order that databases already hold: what a removal deletes loses its own referrers before the next removal
+    /// runs. Another order would need every database to be rebuilt.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ReferencesAreRemovedInTheOrderTheyAlwaysWere(bool definitionFirst)
+    {
+        var word = new Word { Id = Guid.NewGuid(), Text = "hello" };
+        var definition = new Definition { Id = definitionFirst ? LowId : HighId, Text = "a greeting", Order = 0, PartOfSpeech = "noun", WordId = word.Id };
+        var link = new DefinitionLink { Id = definitionFirst ? HighId : LowId, WordId = word.Id, DefinitionId = definition.Id };
+
+        var (snapshots, _) = await SnapshotWorker.ComputeNewSnapshotsAndCheckpoints(
+            Baseline(word, definition, link), [NextCommit(DeleteWord(word.Id))], LazyLinkConfig.Value, NullLogger.Instance);
+
+        var linkAfter = (DefinitionLink)snapshots.Single(s => s.EntityId == link.Id).Entity.DbObject;
+        linkAfter.RemovedReferences.Should().Equal(definitionFirst ? [definition.Id, word.Id] : [word.Id, definition.Id]);
+    }
+
     [Fact]
     public async Task ACascadeArrivesAtTheSameLinkFromABaselineAsFromTheWholeHistory()
     {
