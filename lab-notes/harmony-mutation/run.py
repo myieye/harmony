@@ -11,12 +11,15 @@ res=json.load(open(out)) if os.path.exists(out) else {}
 ids=sys.argv[3:] or [i for i in mp if i not in res or res[i]['r'] in('timeout','error')]
 q=queue.Queue(); [q.put(i) for i in ids]; lock=threading.Lock()
 env0=dict(os.environ,PATH='/root/.dotnet:'+os.environ['PATH'],DOTNET_ROOT='/root/.dotnet',TZ='Europe/Vienna')
+HINT={'SnapshotWorker.cs':'SnapshotWorker|SnapshotTests|DataModelReference|DeleteAndCreate|DataModelIntegrity|Unreadable|ModelVersion|Rewound|LateCommit','SnapshotReplay.cs':'Rebuild|Rewound|Unreadable|ModelVersion|Interceptor|Regenerate','CrdtRepository.cs':'UnknownProjected|ProjectionOrder|Rebuild|ModelVersion|Unreadable|Rewound|Interceptor|Regenerate|RepositoryTests','FastProjection.cs':'Projection|Projected|Rewound|Rebuild',
+'SnapshotView.cs':'SnapshotView|QueryPlan|SnapshotTests|ModelAtCommit|Rebuild','SnapshotCheckpointPolicy.cs':'Checkpoint|LateCommit|Rebuild','PeekThenConcreteChangeConverter.cs':'Converter|Unreadable|ModelVersion|JsonSync','ModelVersionService.cs':'ModelVersion|Unreadable','DataModel.cs':'Unreadable|ModelAtCommit|SnapshotTests|Sync|DataModelInteg','QueryHelpers.cs':'Sync|QueryHelper|Commit','CommitBase.cs':'Commit|HybridDate|Query|Sync'}
+def hint(i,m): return 0 if re.search(HINT.get(mp[i][0],'^$'),m) else 1
 def work():
     while True:
         try: i=q.get_nowait()
         except queue.Empty: return
         t0=time.time(); pick=[]; x=0
-        for m in sorted(cov[i],key=lambda m:(time_[m]>3,pop[m],time_[m])):
+        for m in sorted(cov[i],key=lambda m:(hint(i,m),time_[m]>4,pop[m],time_[m])):
             if x+time_[m]>cap and pick: continue
             pick.append(m); x+=time_[m]
         if not pick: r,f='uncovered',[]
