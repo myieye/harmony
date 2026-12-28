@@ -259,7 +259,7 @@ internal class SnapshotWorker : ISnapshotView
         // it is one of them. An entity that a removal deleted doesn't. Databases hold both, so replay sticks to it.
         if (!nested) context.DeletedByChange.Add(deletedEntityId);
         var removals = await ChangeContext.OrderedByEntityId(WhereReferences(deletedEntityId, includeDeleted: true))
-            .Where(referrer => !context.DeletedByChange.Contains(referrer.EntityId))
+            .Where(referrer => !(referrer.EntityIsDeleted && context.DeletedByChange.Contains(referrer.EntityId)))
             .Select(referrer => new RemoveReferenceChange(referrer.EntityId, deletedEntityId))
             .ToArrayAsync();
         context.EmitReferenceRemovals(removals, nested);

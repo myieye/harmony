@@ -31,12 +31,34 @@ public class MutualDeleteTests : CommitTestBase
         public IObjectBase Copy() => new Node { Id = Id, DeletedAt = DeletedAt, Owner = Owner, Link = Link };
     }
 
-    private async Task<Dictionary<Guid, Node>> Delete(Node deleted, params Node[] nodes)
+    private class ReviveChange(Guid entityId) : EditChange<Node>(entityId)
+    {
+        public override ValueTask ApplyChange(Node entity, IChangeContext context)
+        {
+            entity.DeletedAt = null;
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    private class DeleteThenChange(Guid entityId, params IChange[] emitted) : EditChange<Node>(entityId)
+    {
+        public override ValueTask ApplyChange(Node entity, IChangeContext context)
+        {
+            entity.DeletedAt = context.Commit.DateTime;
+            foreach (var change in emitted) context.Emit(change);
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    private Task<Dictionary<Guid, Node>> Delete(Node deleted, params Node[] nodes) =>
+        Apply(new DeleteChange<Node>(deleted.Id), nodes);
+
+    private async Task<Dictionary<Guid, Node>> Apply(IChange change, params Node[] nodes)
     {
         var commit = NextCommit();
         var baseline = new FakeSnapshotView([.. nodes.Select(n => new ObjectSnapshot(n, commit, isRoot: true))]);
         var (snapshots, _) = await SnapshotWorker.ComputeNewSnapshotsAndCheckpoints(
-            baseline, [NextCommit(new DeleteChange<Node>(deleted.Id))], SampleConfig, NullLogger.Instance);
+            baseline, [NextCommit(change)], SampleConfig, NullLogger.Instance);
         return snapshots.Select(s => (Node)s.Entity.DbObject).ToDictionary(n => n.Id);
     }
 
@@ -80,5 +102,19 @@ public class MutualDeleteTests : CommitTestBase
 
         after[parent.Id].Link.Should().Be(parent.Id);
         after[child.Id].Link.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task AnEntityTheCascadeRevivesLosesItsReferenceToWhatIsDeletedAfterwards()
+    {
+        var target = new Node();
+        var revived = new Node { Link = target.Id };
+
+        var after = await Apply(
+            new DeleteThenChange(revived.Id, new ReviveChange(revived.Id), new DeleteChange<Node>(target.Id)), revived, target);
+
+        after[target.Id].DeletedAt.Should().NotBeNull();
+        after[revived.Id].DeletedAt.Should().BeNull();
+        after[revived.Id].Link.Should().BeNull();
     }
 }
