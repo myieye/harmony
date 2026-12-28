@@ -1,0 +1,2 @@
+0 SAME after 350 histories, 0 bad, 1128 s; 751 362 565 3629 1166 0 0 0
+0 SAME after 350 histories, 0 bad, 1128 s; 775 356 576 3681 1140 0 0 0

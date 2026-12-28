@@ -1,0 +1,2356 @@
+{
+"1001": {
+"r": "caught by a new test",
+"f": [],
+"s": 163,
+"n": "301/301"
+},
+"1002": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.SnapshotTests.AuthoringACreateForAnIdThatBelongsToAnotherTypeThrowsAndPersistsNothing"
+],
+"s": 29,
+"n": "160/301"
+},
+"1003": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.UnreadableChangeTests.AChangeOfTheSameVersionThatCantBeReadStopsTheSyncAndIsNotStored"
+],
+"s": 116,
+"n": "301/301"
+},
+"1004": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.UnreadableChangeTests.AForgottenTypeIsAppliedAfterTheUpdateToo(rebuilt: False)"
+],
+"s": 4,
+"n": "13/13"
+},
+"1005": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.UnreadableChangeTests.AnUnknownTypeIsFound(version: 0)"
+],
+"s": 3,
+"n": "11/11"
+},
+"1006": {
+"r": "caught by a new test",
+"f": [],
+"s": 12,
+"n": "11/11"
+},
+"1007": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.SnapshotTests.AuthoringACreateForAnIdThatBelongsToAnotherTypeThrowsAndPersistsNothing"
+],
+"s": 18,
+"n": "148/197"
+},
+"1008": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.BatchedRebuildTests.ARebuildInBatchesEqualsReplayingAllOfHistoryAtOnce(seed: 18)"
+],
+"s": 3,
+"n": "12/13"
+},
+"1009": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.BatchedRebuildTests.AuthoringMoreChangesThanABatchIsStillStrict"
+],
+"s": 3,
+"n": "5/5"
+},
+"1010": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.ModelVersionTests.SkippedChangeThatStillThrowsAfterUpgradeFailsTheReconcile"
+],
+"s": 3,
+"n": "5/5"
+},
+"1011": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Syncable.SyncRecoveryTests.SyncMany_RecoversWithinTwoSyncs_WhenRemoteWithholdsCreateForAnotherClientsEdit"
+],
+"s": 4,
+"n": "5/5"
+},
+"1012": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.UnreadableChangeTests.AnyOrderOfArrivalGivesTheSameState(seed: 4)"
+],
+"s": 4,
+"n": "6/6"
+},
+"1013": {
+"r": "caught by a new test",
+"f": [],
+"s": 132,
+"n": "188/188"
+},
+"1014": {
+"r": "caught by a new test",
+"f": [],
+"s": 0,
+"n": "0/0"
+},
+"1015": {
+"r": "caught by a new test",
+"f": [],
+"s": 0,
+"n": "0/0"
+},
+"1016": {
+"r": "survived",
+"f": [],
+"s": 165,
+"n": "300/300"
+},
+"1017": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Db.WriteQueryPlanTests.DeletingAReferencedEntity_DoesNotGroupTheWholeHistory"
+],
+"s": 7,
+"n": "137/187"
+},
+"1018": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.DeleteAndCreateTests.NewEntityOnExistingEntityIsNoOp"
+],
+"s": 18,
+"n": "144/191"
+},
+"1019": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.SnapshotWorkerTests.ADeletedEntityIsRevivedByACreateChange"
+],
+"s": 15,
+"n": "19/22"
+},
+"1020": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.ModelAtCommitTests.ReadsEveryEntityAsOfTheCommit"
+],
+"s": 13,
+"n": "138/188"
+},
+"1021": {
+"r": "survived",
+"f": [],
+"s": 78,
+"n": "68/68"
+},
+"1022": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.SnapshotWorkerTests.ACascadeArrivesAtTheSameLinkFromABaselineAsFromTheWholeHistory"
+],
+"s": 42,
+"n": "64/68"
+},
+"1023": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.SnapshotWorkerTests.ACascadeThatUpdatesAReferrerFirstIsNotOverwrittenByTheOuterDelete"
+],
+"s": 35,
+"n": "28/30"
+},
+"1024": {
+"r": "survived",
+"f": [],
+"s": 71,
+"n": "30/30"
+},
+"1025": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Db.RewoundProjectionTests.ProjectedTablesMatchARegenerateWhateverOrderCommitsArriveIn"
+],
+"s": 7,
+"n": "28/30"
+},
+"1026": {
+"r": "survived",
+"f": [],
+"s": 68,
+"n": "30/30"
+},
+"1027": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.SnapshotWorkerTests.DeletingAnEntityCascadesThroughReferrersThatRemovingTheReferenceDeletes"
+],
+"s": 2,
+"n": "28/30"
+},
+"1028": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.SnapshotTests.MultipleChangesPreservesSomeIntermediateSnapshots"
+],
+"s": 20,
+"n": "138/188"
+},
+"1029": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.SnapshotTests.MultipleChangesPreservesSomeIntermediateSnapshots"
+],
+"s": 34,
+"n": "138/188"
+},
+"1030": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.ModelAtCommitTests.WhereReferencesSeesAReferenceThatALaterCheckpointNoLongerHas"
+],
+"s": 22,
+"n": "138/188"
+},
+"1031": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Db.RewoundProjectionTests.ProjectedTablesMatchARegenerateWhateverOrderCommitsArriveIn"
+],
+"s": 14,
+"n": "300/300"
+},
+"1032": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.RegenerateSnapshotsWalCompactionTests.RegenerateSnapshots_TruncatesTheWriteAheadLog"
+],
+"s": 4,
+"n": "159/300"
+},
+"1033": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.LateCommitTests.ALateCommitKeepsACascadeDeleteWhoseSnapshotWasPruned"
+],
+"s": 27,
+"n": "56/62"
+},
+"1034": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.SnapshotCheckpointTests.ALateCommitResumesFromTheNewestCheckpointBeforeItRatherThanRebuildingEverything"
+],
+"s": 4,
+"n": "57/64"
+},
+"1035": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.SnapshotWorkerTests.WhereReferencesReturnsTheReplayedSnapshotOnceAndExcludesOtherReferences"
+],
+"s": 20,
+"n": "159/300"
+},
+"1036": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.SnapshotWorkerTests.ASupersededSnapshotIsKeptOnlyWhenARequiredCheckpointFallsInItsCoverage"
+],
+"s": 2,
+"n": "91/100"
+},
+"1037": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.BatchedRebuildTests.ARebuildInBatchesEqualsReplayingAllOfHistoryAtOnce(seed: 22)"
+],
+"s": 16,
+"n": "4/5"
+},
+"1038": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.SnapshotWorkerTests.WhereReferencesLeavesOutAnEntityThatReferencedTheIdEarlierInTheReplay"
+],
+"s": 29,
+"n": "20/22"
+},
+"1039": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Db.ProjectionOrderTests.AUniqueValueFreedByADeleteCanBeReusedInTheSameBatch"
+],
+"s": 3,
+"n": "6/7"
+},
+"1040": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Db.ProjectionOrderTests.AUniqueValueFreedByADeleteCanBeReusedInTheSameBatch"
+],
+"s": 4,
+"n": "13/14"
+},
+"1041": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.BatchedRebuildTests.ALateCommitAfterARebuildInBatchesGivesTheSameAsAfterOneReplay(seed: 1)"
+],
+"s": 3,
+"n": "25/26"
+},
+"1042": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.ModelSnapshotTests.CanGetSnapshotFromEarlier(changeCount: 100)"
+],
+"s": 3,
+"n": "2/2"
+},
+"1043": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.SnapshotWorkerTests.AllReturnsEveryEntityOnceWithReplayedSnapshotsShadowingTheBaseline"
+],
+"s": 2,
+"n": "2/2"
+},
+"1044": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.UnreadableChangeTests.AForgottenTypeIsAppliedAfterTheUpdateToo(rebuilt: False)"
+],
+"s": 6,
+"n": "17/17"
+},
+"1045": {
+"r": "caught by a new test",
+"f": [],
+"s": 34,
+"n": "17/17"
+},
+"1046": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.SnapshotTests.AuthoringACreateForAnIdThatBelongsToAnotherTypeThrowsAndPersistsNothing"
+],
+"s": 3,
+"n": "148/197"
+},
+"1047": {
+"r": "caught by a new test",
+"f": [],
+"s": 48,
+"n": "13/13"
+},
+"2001": {
+"r": "survived",
+"f": [],
+"s": 163,
+"n": "288/288"
+},
+"2002": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.BatchedRebuildTests.AuthoringMoreChangesThanABatchIsStillStrict"
+],
+"s": 18,
+"n": "146/288"
+},
+"2003": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.BatchedRebuildTests.ALargeFirstDownloadEqualsReplayingAllOfHistoryAtOnce"
+],
+"s": 93,
+"n": "84/84"
+},
+"2004": {
+"r": "survived",
+"f": [],
+"s": 98,
+"n": "84/84"
+},
+"2005": {
+"r": "survived",
+"f": [],
+"s": 14,
+"n": "2/2"
+},
+"2006": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.ProjectedEntityInterceptorTests.Config_delegate_alone_gets_previous"
+],
+"s": 4,
+"n": "111/187"
+},
+"2007": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Db.RewoundProjectionTests.AReferenceComesBackWhenALateCommitStopsItBeingCleared"
+],
+"s": 5,
+"n": "28/28"
+},
+"2008": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.DataModelSimpleChanges.CanCreate2EntriesOutOfOrder"
+],
+"s": 18,
+"n": "146/286"
+},
+"2009": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Syncable.SyncRecoveryTests.Sync_CanRecoverBothClientsHavingOneOutOfOrderCommitFromSameClient(localBackend: DataModel, remoteBackend: DataModel)"
+],
+"s": 4,
+"n": "111/187"
+},
+"2010": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Db.WriteQueryPlanTests.Writing_DoesNotScanTheHistory(entityCount: 3, withProjectedEntityInterceptor: True)"
+],
+"s": 44,
+"n": "146/286"
+},
+"2011": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.BatchedRebuildTests.AuthoringMoreChangesThanABatchIsStillStrict"
+],
+"s": 22,
+"n": "146/286"
+},
+"2012": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Db.RewoundProjectionTests.RowsComeBackWhenALateCommitStopsACascade(withInterceptor: True)"
+],
+"s": 15,
+"n": "283/283"
+},
+"2013": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Db.RewoundProjectionTests.AReferenceComesBackWhenALateCommitStopsItBeingCleared"
+],
+"s": 85,
+"n": "283/283"
+},
+"2014": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.UnreadableChangeTests.AForgottenTypeIsAppliedAfterTheUpdateToo(rebuilt: False)"
+],
+"s": 108,
+"n": "282/282"
+},
+"2015": {
+"r": "survived",
+"f": [],
+"s": 63,
+"n": "37/37"
+},
+"2016": {
+"r": "survived",
+"f": [],
+"s": 13,
+"n": "5/5"
+},
+"2017": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.ProjectedEntityInterceptorTests.Previous_is_the_projected_state_before_an_out_of_order_commit_rewinds_history"
+],
+"s": 3,
+"n": "8/8"
+},
+"2018": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.BatchedRebuildTests.ARebuildTellsAnInterceptorThatWantsItOnceAndTheOthersInOneBatch"
+],
+"s": 3,
+"n": "31/33"
+},
+"2019": {
+"r": "survived",
+"f": [],
+"s": 81,
+"n": "32/32"
+},
+"2020": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.BatchedRebuildTests.ALateCommitAfterARebuildInBatchesGivesTheSameAsAfterOneReplay(seed: 1)"
+],
+"s": 19,
+"n": "29/31"
+},
+"2021": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.BatchedRebuildTests.ARebuildTellsAnInterceptorThatWantsItOnceAndTheOthersInOneBatch"
+],
+"s": 3,
+"n": "29/31"
+},
+"2022": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.UnreadableChangeTests.ARebuildInBatchesRemembersTheFirstSkippedChange"
+],
+"s": 40,
+"n": "29/31"
+},
+"2023": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.BatchedRebuildTests.ARebuildTracksOneBatchAtATime"
+],
+"s": 38,
+"n": "29/31"
+},
+"2024": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.BatchedRebuildTests.ARebuildTellsAnInterceptorThatWantsItOnceAndTheOthersInOneBatch"
+],
+"s": 7,
+"n": "29/31"
+},
+"2025": {
+"r": "survived",
+"f": [],
+"s": 78,
+"n": "31/31"
+},
+"2026": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.ModelVersionTests.UnreadableKnownTypeIsAppliedAfterUpgrade"
+],
+"s": 4,
+"n": "29/31"
+},
+"2027": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.UnreadableChangeTests.ARebuildInBatchesRemembersTheFirstSkippedChange"
+],
+"s": 49,
+"n": "29/31"
+},
+"2028": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.BatchedRebuildTests.ARebuildInBatchesEqualsReplayingAllOfHistoryAtOnce(seed: 18)"
+],
+"s": 3,
+"n": "6/7"
+},
+"3001": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Syncable.SyncRecoveryTests.Sync_CanRecoverBothClientsHavingOneOutOfOrderCommitFromSameClient(localBackend: DataModel, remoteBackend: DataModel)"
+],
+"s": 8,
+"n": "75/123"
+},
+"3002": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.RepositoryTests.FilterExistingCommits_WorksWithMoreCommitsThanTheSqliteParameterLimit"
+],
+"s": 3,
+"n": "67/76"
+},
+"3003": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Syncable.SyncableTests.CanSync_AddDependentWithMultipleChanges(localBackend: DataModel, remoteBackend: JsonSyncable)"
+],
+"s": 15,
+"n": "150/299"
+},
+"3004": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.ModelAtCommitTests.AtACheckpointReadsThePersistedSnapshotsWithoutReplaying"
+],
+"s": 4,
+"n": "18/18"
+},
+"3005": {
+"r": "survived",
+"f": [],
+"s": 5,
+"n": "6/6"
+},
+"3006": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.ModelAtCommitTests.ReadsEveryEntityAsOfTheCommit"
+],
+"s": 4,
+"n": "17/17"
+},
+"3007": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.ModelSnapshotTests.CanGetModelSnapshot"
+],
+"s": 3,
+"n": "115/192"
+},
+"3008": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.UnknownProjectedTableTests.UnknownTablesThatPointAtEachOtherAreEmptied"
+],
+"s": 41,
+"n": "288/288"
+},
+"3009": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.UnknownProjectedTableTests.UpgradingAgainFillsTheTable"
+],
+"s": 12,
+"n": "288/288"
+},
+"3010": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.BatchedRebuildTests.AnEntityEditedInTheBatchThatCreatedItKeepsItsPlaceAmongTheRows"
+],
+"s": 43,
+"n": "288/288"
+},
+"3011": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Syncable.SyncRecoveryTests.Sync_CanRecoverFromOutOfOrderCommitFromSameClient(localBackend: DataModel, remoteBackend: DataModel)"
+],
+"s": 34,
+"n": "148/289"
+},
+"3012": {
+"r": "survived",
+"f": [],
+"s": 154,
+"n": "288/288"
+},
+"3013": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.UnknownProjectedTableTests.RebuildingLeavesTablesThatHarmonyDoesNotFillAlone"
+],
+"s": 87,
+"n": "288/288"
+},
+"3014": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.UnknownProjectedTableTests.RebuildingLeavesTablesThatHarmonyDoesNotFillAlone"
+],
+"s": 149,
+"n": "288/288"
+},
+"3015": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.UnknownProjectedTableTests.RebuildingLeavesTablesThatHarmonyDoesNotFillAlone"
+],
+"s": 88,
+"n": "288/288"
+},
+"3016": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.UnknownProjectedTableTests.RebuildingLeavesTablesThatHarmonyDoesNotFillAlone"
+],
+"s": 134,
+"n": "288/288"
+},
+"3017": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.UnknownProjectedTableTests.RebuildingLeavesTablesThatHarmonyDoesNotFillAlone"
+],
+"s": 76,
+"n": "288/288"
+},
+"3018": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.UnknownProjectedTableTests.RebuildingLeavesATableOfTheAppsOwnModelAlone"
+],
+"s": 45,
+"n": "146/288"
+},
+"3019": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Db.ProjectionOrderTests.ARowLeftWithoutItsParentRollsBackTheBatch"
+],
+"s": 3,
+"n": "110/204"
+},
+"3020": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.BatchedRebuildTests.EachBatchHoldsFewCommitsAndEndsAtACheckpoint"
+],
+"s": 3,
+"n": "110/204"
+},
+"3021": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.ModelAtCommitTests.WhereReferencesSeesAReferenceThatALaterCheckpointNoLongerHas"
+],
+"s": 5,
+"n": "24/26"
+},
+"3022": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.DeleteAndCreateTests.NewEntityOnExistingEntityIsNoOp"
+],
+"s": 6,
+"n": "146/285"
+},
+"3023": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.LateCommitTests.ALateCommitKeepsACascadeDeleteWhoseSnapshotWasPruned"
+],
+"s": 3,
+"n": "37/42"
+},
+"3024": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.BatchedRebuildTests.ALargeFirstDownloadEqualsReplayingAllOfHistoryAtOnce"
+],
+"s": 36,
+"n": "29/31"
+},
+"3025": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.BatchedRebuildTests.ALargeFirstDownloadEqualsReplayingAllOfHistoryAtOnce"
+],
+"s": 26,
+"n": "29/31"
+},
+"3026": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.BatchedRebuildTests.ARebuildTellsAnInterceptorThatWantsItOnceAndTheOthersInOneBatch"
+],
+"s": 3,
+"n": "29/31"
+},
+"3027": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.BatchedRebuildTests.ARebuildTellsAnInterceptorThatWantsItOnceAndTheOthersInOneBatch"
+],
+"s": 4,
+"n": "2/2"
+},
+"3028": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.BatchedRebuildTests.ProjectedRowsAreWrittenInTheOrderTheirEntitiesWereCreated"
+],
+"s": 28,
+"n": "28/30"
+},
+"3029": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.ProjectedEntityInterceptorTests.Create_then_delete_in_same_AddSnapshots_notifies_delete_only"
+],
+"s": 3,
+"n": "10/10"
+},
+"3030": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.ProjectedEntityInterceptorTests.Previous_is_null_when_reviving_a_deleted_entity"
+],
+"s": 7,
+"n": "18/18"
+},
+"3031": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.ProjectedEntityInterceptorTests.Previous_is_null_when_an_out_of_order_commit_gives_the_id_to_another_type"
+],
+"s": 7,
+"n": "18/18"
+},
+"3032": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.BatchedRebuildTests.EachBatchHoldsFewCommitsAndEndsAtACheckpoint"
+],
+"s": 23,
+"n": "25/27"
+},
+"3033": {
+"r": "survived",
+"f": [],
+"s": 50,
+"n": "13/13"
+},
+"3034": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.BatchedRebuildTests.EachBatchHoldsFewCommitsAndEndsAtACheckpoint"
+],
+"s": 5,
+"n": "9/10"
+},
+"3035": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.BatchedRebuildTests.EachBatchHoldsFewCommitsAndEndsAtACheckpoint"
+],
+"s": 3,
+"n": "9/10"
+},
+"3036": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.BatchedRebuildTests.EachBatchHoldsFewCommitsAndEndsAtACheckpoint"
+],
+"s": 4,
+"n": "9/10"
+},
+"3037": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.UnknownProjectedTableTests.UpgradingAgainFillsTheTable"
+],
+"s": 3,
+"n": "26/27"
+},
+"3038": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.ModelVersionTests.ForgottenTypeIsReplayedByTheVersionThatFixesIt(upgradedToTheAppThatForgot: True)"
+],
+"s": 9,
+"n": "39/40"
+},
+"3039": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.ModelVersionTests.ForgottenTypeIsReplayedByTheVersionThatFixesIt(upgradedToTheAppThatForgot: True)"
+],
+"s": 8,
+"n": "40/40"
+},
+"3040": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.ModelVersionTests.FindOldestCommitWithModelVersionsUsesCommitOrderAndVersion"
+],
+"s": 46,
+"n": "40/40"
+},
+"3041": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.ModelVersionTests.FindOldestCommitWithModelVersionsUsesCommitOrderAndVersion"
+],
+"s": 41,
+"n": "40/40"
+},
+"3042": {
+"r": "caught by a new test",
+"f": [],
+"s": 47,
+"n": "40/40"
+},
+"3043": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.UnreadableChangeTests.AChangeThatCantBeAppliedIsFound"
+],
+"s": 12,
+"n": "7/7"
+},
+"3044": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.UnreadableChangeTests.AChangeThatCantBeAppliedIsFound"
+],
+"s": 10,
+"n": "7/7"
+},
+"3045": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.UnreadableChangeTests.AnUnknownTypeIsFound(version: 0)"
+],
+"s": 6,
+"n": "7/7"
+},
+"3046": {
+"r": "caught by a new test",
+"f": [],
+"s": 11,
+"n": "7/7"
+},
+"3047": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.UnreadableChangeTests.ASkippedChangeIsFoundUntilTheUpdate"
+],
+"s": 11,
+"n": "7/7"
+},
+"3048": {
+"r": "caught by a new test",
+"f": [],
+"s": 14,
+"n": "1/1"
+},
+"3049": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.UnreadableChangeTests.AForgottenTypeIsAppliedAfterTheUpdateToo(rebuilt: False)"
+],
+"s": 4,
+"n": "3/3"
+},
+"3050": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.UnreadableChangeTests.AnyOrderOfArrivalGivesTheSameState(seed: 4)"
+],
+"s": 54,
+"n": "299/299"
+},
+"3051": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.UnreadableChangeTests.AnyOrderOfArrivalGivesTheSameState(seed: 5)"
+],
+"s": 77,
+"n": "299/299"
+},
+"3052": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.DeleteAndCreateTests.CreateAndDeleteInSameCommitWorks"
+],
+"s": 17,
+"n": "103/103"
+},
+"3053": {
+"r": "caught by a new test",
+"f": [],
+"s": 47,
+"n": "10/10"
+},
+"4001": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Db.RewoundProjectionTests.RowsComeBackWhenALateCommitStopsACascade(withInterceptor: True)"
+],
+"s": 36,
+"n": "88/297"
+},
+"4002": {
+"r": "survived",
+"f": [],
+"s": 3,
+"n": "2/2"
+},
+"4003": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.UnknownProjectedTableTests.UpgradingAgainFillsTheTable"
+],
+"s": 7,
+"n": "28/59"
+},
+"4004": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.BatchedRebuildTests.ALargeFirstDownloadEqualsReplayingAllOfHistoryAtOnce"
+],
+"s": 9,
+"n": "14/14"
+},
+"4005": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Db.RewoundProjectionTests.ProjectedTablesMatchARegenerateWhateverOrderCommitsArriveIn"
+],
+"s": 9,
+"n": "28/30"
+},
+"4006": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Db.ProjectionOrderTests.ARowMovedOffADeletedParentCanTakeAUniqueValueADeleteFreesInTheSameBatch"
+],
+"s": 12,
+"n": "88/297"
+},
+"4007": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Db.ProjectionOrderTests.ARowMovedOffADeletedParentCanTakeAUniqueValueADeleteFreesInTheSameBatch"
+],
+"s": 30,
+"n": "88/297"
+},
+"4008": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.UnknownProjectedTableTests.AfterADowngradeWhatAnUnknownRowPointedAtCanBeDeleted(viaSync: True)"
+],
+"s": 4,
+"n": "22/64"
+},
+"4009": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.DataModelSimpleChanges.WritingAChangeMakesASnapshot"
+],
+"s": 3,
+"n": "90/293"
+},
+"4010": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Db.RewoundProjectionTests.RowsComeBackWhenALateCommitStopsACascade(withInterceptor: True)"
+],
+"s": 18,
+"n": "76/293"
+},
+"4011": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Db.ProjectionOrderTests.RegenerateEmptiesTablesThatPointAtEachOther"
+],
+"s": 3,
+"n": "79/82"
+},
+"4012": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Db.RewoundProjectionTests.AReferenceComesBackWhenALateCommitStopsItBeingCleared"
+],
+"s": 30,
+"n": "75/297"
+},
+"5001": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.DataModelReferenceTests.AddAndDeleteInSameCommitDeletesRefs"
+],
+"s": 4,
+"n": "58/70"
+},
+"5002": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.BatchedRebuildTests.ALargeFirstDownloadEqualsReplayingAllOfHistoryAtOnce"
+],
+"s": 30,
+"n": "107/300"
+},
+"5003": {
+"r": "caught by a new test",
+"f": [],
+"s": 136,
+"n": "195/195"
+},
+"5004": {
+"r": "survived",
+"f": [],
+"s": 19,
+"n": "1/1"
+},
+"5005": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.DataModelReferenceTests.SnapshotsDontGetMutatedByADelete"
+],
+"s": 3,
+"n": "9/9"
+},
+"5006": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.DataModelReferenceTests.SnapshotsDontGetMutatedByADelete"
+],
+"s": 3,
+"n": "9/9"
+},
+"5007": {
+"r": "survived",
+"f": [],
+"s": 42,
+"n": "6/6"
+},
+"5008": {
+"r": "survived",
+"f": [],
+"s": 139,
+"n": "195/195"
+},
+"5009": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Db.RewoundProjectionTests.ProjectedTablesMatchARegenerateWhateverOrderCommitsArriveIn"
+],
+"s": 125,
+"n": "211/211"
+},
+"5010": {
+"r": "caught by a new test",
+"f": [],
+"s": 145,
+"n": "211/211"
+},
+"5011": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.RepositoryTests.CurrentSnapshots_GroupsByEntityIdSortedByCount"
+],
+"s": 6,
+"n": "49/211"
+},
+"5012": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.BatchedRebuildTests.ALateCommitAfterARebuildInBatchesGivesTheSameAsAfterOneReplay(seed: 0)"
+],
+"s": 9,
+"n": "49/211"
+},
+"5013": {
+"r": "caught by a new test",
+"f": [],
+"s": 145,
+"n": "211/211"
+},
+"5014": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.RepositoryTests.SnapshotViewAsOf_FiltersByCounter"
+],
+"s": 7,
+"n": "49/211"
+},
+"5015": {
+"r": "caught by a new test",
+"f": [],
+"s": 148,
+"n": "211/211"
+},
+"5016": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Db.SnapshotViewTests.WhereReferences_SkipsAnEntityWhoseOlderSnapshotHadTheReference"
+],
+"s": 4,
+"n": "52/63"
+},
+"6001": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.BatchedRebuildTests.EachBatchHoldsFewCommitsAndEndsAtACheckpoint"
+],
+"s": 3,
+"n": "88/314"
+},
+"6002": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.BatchedRebuildTests.ALateCommitAfterARebuildInBatchesGivesTheSameAsAfterOneReplay(seed: 1)"
+],
+"s": 8,
+"n": "33/36"
+},
+"6003": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.ProjectedEntityInterceptorTests.Two_Updates_in_same_AddSnapshots_notifies_only_once"
+],
+"s": 3,
+"n": "21/24"
+},
+"6004": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.SnapshotTests.MultipleChangesPreservesSomeIntermediateSnapshots"
+],
+"s": 3,
+"n": "53/63"
+},
+"6005": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.SnapshotWorkerTests.ASupersededSnapshotIsKeptOnlyWhenARequiredCheckpointFallsInItsCoverage"
+],
+"s": 24,
+"n": "19/21"
+},
+"6006": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.SnapshotCheckpointTests.ConsecutiveCheckpointsAreNeverMoreThanMaxChangesApart"
+],
+"s": 19,
+"n": "22/24"
+},
+"6007": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.SnapshotCheckpointTests.EveryCheckpointHoldsTheStateAReplayWouldResumeFrom(seed: 1)"
+],
+"s": 3,
+"n": "45/53"
+},
+"6008": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.ModelAtCommitTests.WhereReferencesSeesAReferenceThatALaterCheckpointNoLongerHas"
+],
+"s": 5,
+"n": "45/53"
+},
+"6009": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.SnapshotCheckpointTests.EveryCheckpointHoldsTheStateAReplayWouldResumeFrom(seed: 1)"
+],
+"s": 3,
+"n": "39/46"
+},
+"6010": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.BatchedRebuildTests.ALateCommitAfterARebuildInBatchesGivesTheSameAsAfterOneReplay(seed: 1)"
+],
+"s": 7,
+"n": "33/36"
+},
+"7001": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.UnreadableChangeTests.AnUnknownTypeIsFound(version: 0)"
+],
+"s": 3,
+"n": "18/18"
+},
+"7002": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.ChangeConverterTests.Unreadable_known_type_throws_when_fallback_disabled"
+],
+"s": 2,
+"n": "1/1"
+},
+"7003": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.ModelVersionTests.UnreadableKnownTypeIsAppliedAfterUpgrade"
+],
+"s": 3,
+"n": "17/17"
+},
+"7004": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.UnreadableChangeTests.AnyErrorWhileReadingCounts(error: Uri)"
+],
+"s": 19,
+"n": "17/17"
+},
+"7005": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.UnreadableChangeTests.AnyErrorWhileReadingCounts(error: Uri)"
+],
+"s": 17,
+"n": "17/17"
+},
+"7006": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.ModelVersionTests.UnreadableKnownTypeFromThisModelVersionThrows"
+],
+"s": 4,
+"n": "17/17"
+},
+"7007": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.ModelVersionTests.UnknownTypeIsAppliedAfterUpgrade(camelCase: True)"
+],
+"s": 31,
+"n": "34/34"
+},
+"7008": {
+"r": "survived",
+"f": [],
+"s": 117,
+"n": "76/76"
+},
+"7009": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.JsonSyncableTests.UnknownChangeInCamelCaseIsReadByAnAppThatKnowsIt"
+],
+"s": 2,
+"n": "23/23"
+},
+"8001": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.ModelVersionTests.UnreadableKnownTypeFromThisModelVersionThrows"
+],
+"s": 4,
+"n": "16/16"
+},
+"8002": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.ModelVersionTests.UnreadableKnownTypeFromThisModelVersionThrows"
+],
+"s": 3,
+"n": "4/4"
+},
+"8003": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.ModelVersionTests.UnreadableKnownTypeIsAppliedAfterUpgrade"
+],
+"s": 3,
+"n": "13/13"
+},
+"9001": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.ChangeConverterTests.Property_in_both_cases_reads_the_last_one"
+],
+"s": 31,
+"n": "232/371"
+},
+"9002": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Syncable.SyncRecoveryTests.Sync_CanRecoverFromOutOfOrderCommitFromSameClient(localBackend: DataModel, remoteBackend: DataModel)"
+],
+"s": 5,
+"n": "188/321"
+},
+"10001": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.ModelVersionTests.VersionZeroIsStoredSoItCantBeModifiedLater"
+],
+"s": 6,
+"n": "33/33"
+},
+"10002": {
+"r": "survived",
+"f": [],
+"s": 7,
+"n": "5/5"
+},
+"10003": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.ModelVersionTests.SkippedChangeThatStillThrowsAfterUpgradeFailsTheReconcile"
+],
+"s": 10,
+"n": "44/44"
+},
+"10004": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.UnreadableChangeTests.AForgottenTypeIsAppliedAfterTheUpdateToo(rebuilt: False)"
+],
+"s": 18,
+"n": "44/44"
+},
+"10005": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.UnreadableChangeTests.AForgottenTypeIsAppliedAfterTheUpdateToo(rebuilt: True)"
+],
+"s": 5,
+"n": "10/10"
+},
+"10006": {
+"r": "caught by a new test",
+"f": [],
+"s": 42,
+"n": "44/44"
+},
+"10007": {
+"r": "caught by a new test",
+"f": [],
+"s": 42,
+"n": "44/44"
+},
+"10008": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.ModelVersionTests.MajorVersionRegeneratesAllSnapshots"
+],
+"s": 3,
+"n": "1/1"
+},
+"10009": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.UnknownProjectedTableTests.UpgradingAgainFillsTheTable"
+],
+"s": 3,
+"n": "11/11"
+},
+"10010": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.UnreadableChangeTests.AForgottenTypeIsAppliedAfterTheUpdateToo(rebuilt: False)"
+],
+"s": 9,
+"n": "17/17"
+},
+"10011": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.UnreadableChangeTests.ARebuildInBatchesRemembersTheFirstSkippedChange"
+],
+"s": 4,
+"n": "3/3"
+},
+"10012": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.UnreadableChangeTests.AForgottenTypeIsAppliedAfterTheUpdateToo(rebuilt: False)"
+],
+"s": 4,
+"n": "1/1"
+},
+"10013": {
+"r": "caught by a new test",
+"f": [],
+"s": 25,
+"n": "14/14"
+},
+"10014": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.ModelVersionTests.UnknownTypeIsAppliedAfterUpgrade(camelCase: False)"
+],
+"s": 4,
+"n": "20/20"
+},
+"10015": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.ModelVersionTests.DowngradeToAnAppWithoutAChangeTypeRemovesItsEntities"
+],
+"s": 3,
+"n": "44/44"
+},
+"10016": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.ModelVersionTests.ForgottenTypeIsReplayedByTheVersionThatFixesIt(upgradedToTheAppThatForgot: True)"
+],
+"s": 7,
+"n": "46/46"
+},
+"10017": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.UnreadableChangeTests.AForgottenTypeIsAppliedAfterTheUpdateToo(rebuilt: False)"
+],
+"s": 4,
+"n": "46/46"
+},
+"10018": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.ModelVersionTests.ModelVersionsToInvalidateStartAtTheFirstNewVersion"
+],
+"s": 36,
+"n": "41/41"
+},
+"10019": {
+"r": "caught by a new test",
+"f": [],
+"s": 40,
+"n": "41/41"
+},
+"10020": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.ModelVersionTests.VersionZeroIsStoredSoItCantBeModifiedLater"
+],
+"s": 10,
+"n": "33/33"
+},
+"11001": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.ModelVersionTests.ModifiedAppliedVersionThrows"
+],
+"s": 10,
+"n": "33/33"
+},
+"11002": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.ModelVersionTests.VersionZeroIsStoredSoItCantBeModifiedLater"
+],
+"s": 6,
+"n": "33/33"
+},
+"11003": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.UnreadableChangeTests.AForgottenTypeIsAppliedAfterTheUpdateToo(rebuilt: False)"
+],
+"s": 4,
+"n": "44/44"
+},
+"12001": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.SnapshotTests.AuthoringManyChangesWithAnIdReusedAcrossTypesThrowsAndPersistsNothing"
+],
+"s": 3,
+"n": "2/2"
+},
+"12002": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.SnapshotTests.AuthoringACreateForAnIdThatBelongsToAnotherTypeThrowsAndPersistsNothing"
+],
+"s": 3,
+"n": "65/234"
+},
+"12003": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.UnreadableChangeTests.AForgottenTypeIsAppliedAfterTheUpdateToo(rebuilt: False)"
+],
+"s": 14,
+"n": "121/233"
+},
+"12004": {
+"r": "caught by a new test",
+"f": [],
+"s": 151,
+"n": "122/122"
+},
+"12005": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.UnreadableChangeTests.AChangeOfTheSameVersionThatCantBeReadStopsTheSyncAndIsNotStored"
+],
+"s": 39,
+"n": "76/120"
+},
+"12006": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.SnapshotTests.ASyncedEditForALiveIdOfAnotherTypeIsSkippedNotThrown"
+],
+"s": 47,
+"n": "76/120"
+},
+"12007": {
+"r": "uncovered",
+"f": [],
+"s": 0,
+"n": "0/0"
+},
+"12008": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Syncable.SyncableTests.SyncWith_ReturnsOnlyCommitsTheReceiverDidNotHave(localBackend: DataModel, remoteBackend: DataModel)"
+],
+"s": 15,
+"n": "73/117"
+},
+"12009": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.UnreadableChangeTests.AModelOfAnotherVersionIsNeverCalledComplete"
+],
+"s": 3,
+"n": "1/1"
+},
+"12010": {
+"r": "caught by a new test",
+"f": [],
+"s": 3,
+"n": "1/1"
+},
+"12011": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.UnreadableChangeTests.AModelOfAnotherVersionIsNeverCalledComplete"
+],
+"s": 3,
+"n": "1/1"
+},
+"12012": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.UnreadableChangeTests.AModelOfAnotherVersionIsNeverCalledComplete"
+],
+"s": 3,
+"n": "1/1"
+},
+"12013": {
+"r": "survived",
+"f": [],
+"s": 6,
+"n": "4/4"
+},
+"12014": {
+"r": "caught by a new test",
+"f": [],
+"s": 6,
+"n": "4/4"
+},
+"12015": {
+"r": "caught by a new test",
+"f": [],
+"s": 6,
+"n": "4/4"
+},
+"12016": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.UnreadableChangeTests.ADamagedChangeIsNotSentOn"
+],
+"s": 36,
+"n": "41/42"
+},
+"12017": {
+"r": "uncovered",
+"f": [],
+"s": 0,
+"n": "0/0"
+},
+"12018": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.ModelAtCommitTests.MatchesGetAtCommitAcrossAReplayedWindow"
+],
+"s": 3,
+"n": "3/3"
+},
+"12019": {
+"r": "survived",
+"f": [],
+"s": 4,
+"n": "3/3"
+},
+"12020": {
+"r": "survived",
+"f": [],
+"s": 4,
+"n": "3/3"
+},
+"12021": {
+"r": "survived",
+"f": [],
+"s": 7,
+"n": "14/14"
+},
+"12022": {
+"r": "survived",
+"f": [],
+"s": 19,
+"n": "2/2"
+},
+"12023": {
+"r": "survived",
+"f": [],
+"s": 130,
+"n": "234/234"
+},
+"12024": {
+"r": "caught by a new test",
+"f": [],
+"s": 3,
+"n": "1/1"
+},
+"13001": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.RepositoryTests.GetChanges_HandlesExactDateFilters"
+],
+"s": 12,
+"n": "14/14"
+},
+"13002": {
+"r": "survived",
+"f": [],
+"s": 17,
+"n": "14/14"
+},
+"13003": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Syncable.CrossSyncableTests.DataModelAndJsonSyncable_CanSyncBidirectionally"
+],
+"s": 3,
+"n": "42/43"
+},
+"13004": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Syncable.SyncableTests.GetChanges_SendsNothingToATimestampOnlyStateAtTheSameHead(backend: DataModel)"
+],
+"s": 3,
+"n": "4/4"
+},
+"13005": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Syncable.SyncStateTests.BuildSyncState_ADuplicateCommitCancelsOutOfTheHashButNotTheCount"
+],
+"s": 4,
+"n": "18/18"
+},
+"13006": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Syncable.SyncableTests.SyncWith_ReturnsOnlyCommitsTheReceiverDidNotHave(localBackend: DataModel, remoteBackend: DataModel)"
+],
+"s": 5,
+"n": "18/18"
+},
+"13007": {
+"r": "caught by a new test",
+"f": [],
+"s": 14,
+"n": "9/9"
+},
+"13008": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Syncable.SyncableTests.SyncWith_ReturnsOnlyCommitsTheReceiverDidNotHave(localBackend: DataModel, remoteBackend: DataModel)"
+],
+"s": 6,
+"n": "18/18"
+},
+"13009": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Syncable.SyncStateTests.GetCommitsMissingFromRemote_SendsOnlyNewerCommitsToARemoteThatIsBehind"
+],
+"s": 12,
+"n": "13/13"
+},
+"13010": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Syncable.SyncableTests.SyncWith_ReturnsOnlyCommitsTheReceiverDidNotHave(localBackend: DataModel, remoteBackend: DataModel)"
+],
+"s": 14,
+"n": "17/17"
+},
+"13011": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Syncable.SyncRecoveryTests.SyncMany_RecoversWithinTwoSyncs_WhenRemoteWithholdsCreateForAnotherClientsEdit"
+],
+"s": 17,
+"n": "17/17"
+},
+"13012": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Syncable.SyncStateTests.BuildSyncState_ADuplicateCommitCancelsOutOfTheHashButNotTheCount"
+],
+"s": 2,
+"n": "7/7"
+},
+"13013": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.RepositoryTests.GetChanges_HandlesExactDateFilters"
+],
+"s": 3,
+"n": "6/6"
+},
+"13014": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Db.QueryHelperTests.CommitDefaultOrder_SortsByCounter"
+],
+"s": 6,
+"n": "124/303"
+},
+"13015": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Db.QueryHelperTests.CommitDefaultOrder_SortsById"
+],
+"s": 45,
+"n": "124/303"
+},
+"13016": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Db.QueryHelperTests.CommitDefaultOrder_InMemory_SortsByDateThenCounterThenId"
+],
+"s": 17,
+"n": "33/33"
+},
+"13017": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Db.QueryHelperTests.CommitDefaultOrder_InMemory_SortsByDateThenCounterThenId"
+],
+"s": 22,
+"n": "33/33"
+},
+"13018": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Db.QueryHelperTests.CommitDefaultOrderDescending_SortsByCounter"
+],
+"s": 44,
+"n": "124/305"
+},
+"13019": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Db.QueryHelperTests.CommitDefaultOrderDescending_SortsById"
+],
+"s": 21,
+"n": "124/305"
+},
+"13020": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.SyncTests.ConcurrentEditsToSameEntity_ConvergeToSameValueOnBothReplicas"
+],
+"s": 30,
+"n": "110/216"
+},
+"13021": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.RepositoryTests.DeleteSnapshotsAfter_DeletesSnapshotsAfterCommitByCount"
+],
+"s": 15,
+"n": "110/216"
+},
+"13022": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Db.QueryHelperTests.WhereBeforeCommit_FiltersOnId"
+],
+"s": 57,
+"n": "126/307"
+},
+"13023": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Db.QueryHelperTests.WhereBeforeCommitInclusive_FiltersOnCounter"
+],
+"s": 54,
+"n": "126/307"
+},
+"14001": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Db.RewoundProjectionTests.ProjectedTablesMatchARegenerateWhateverOrderCommitsArriveIn"
+],
+"s": 57,
+"n": "336/336"
+},
+"14002": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.SyncTests.ConcurrentEditsToSameEntity_ConvergeToSameValueOnBothReplicas"
+],
+"s": 9,
+"n": "145/336"
+},
+"14003": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Db.RewoundProjectionTests.ProjectedTablesMatchARegenerateWhateverOrderCommitsArriveIn"
+],
+"s": 10,
+"n": "99/155"
+},
+"15001": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Syncable.CrossSyncableTests.DataModelAndJsonSyncable_CanSyncBidirectionally"
+],
+"s": 3,
+"n": "34/34"
+},
+"15002": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Syncable.SyncRecoveryTests.SyncMany_RecoversWithinTwoSyncs_WhenRemoteWithholdsCreateForAnotherClientsEdit"
+],
+"s": 7,
+"n": "2/2"
+},
+"15003": {
+"r": "caught by a new test",
+"f": [],
+"s": 7,
+"n": "2/2"
+},
+"15004": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Syncable.SyncRecoveryTests.Sync_RecoversWithinTwoSyncs_WhenRemoteWithholdsCreateForAnotherClientsEdit(remoteBackend: DataModel)"
+],
+"s": 8,
+"n": "34/34"
+},
+"15005": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Syncable.SyncRecoveryTests.Sync_ReportsBothErrors_WhenBothDirectionsFail"
+],
+"s": 26,
+"n": "34/34"
+},
+"15006": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Syncable.SyncRecoveryTests.SyncMany_RecoversWithinTwoSyncs_WhenRemoteWithholdsCreateForAnotherClientsEdit"
+],
+"s": 4,
+"n": "4/4"
+},
+"16001": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.BatchedRebuildTests.ALargeFirstDownloadEqualsReplayingAllOfHistoryAtOnce"
+],
+"s": 7,
+"n": "48/53"
+},
+"17001": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Core.HybridDateTimeProviderTests.GetDateTime_WhenClockEqualsLastTime_IncrementsCounter"
+],
+"s": 2,
+"n": "4/4"
+},
+"17002": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Core.HybridDateTimeProviderTests.TakeLatestTime_AdvancesToNewestReceivedTime"
+],
+"s": 2,
+"n": "4/4"
+},
+"17003": {
+"r": "caught by a new test",
+"f": [],
+"s": 2,
+"n": "1/1"
+},
+"17004": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Core.HybridDateTimeProviderTests.TakeLatestTime_IgnoresTimesOlderThanCurrent"
+],
+"s": 2,
+"n": "1/1"
+},
+"18001": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.ModelVersionTests.InvalidateFromMustBeThisVersionOrAnEarlierOne"
+],
+"s": 50,
+"n": "233/372"
+},
+"21001": {
+"r": "survived",
+"f": [],
+"s": 5,
+"n": "6/6"
+},
+"21002": {
+"r": "survived",
+"f": [],
+"s": 5,
+"n": "6/6"
+},
+"21003": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.ModelVersionTests.LocalStateCanBeSetReadAndRemoved"
+],
+"s": 9,
+"n": "30/30"
+},
+"21004": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.UnreadableChangeTests.AForgottenTypeIsAppliedAfterTheUpdateToo(rebuilt: False)"
+],
+"s": 27,
+"n": "19/19"
+},
+"21005": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.UnreadableChangeTests.TheFirstSkippedChangeIsRemembered(unknownType: True, arrivesLast: True)"
+],
+"s": 7,
+"n": "19/19"
+},
+"21006": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.BatchedRebuildTests.ALargeFirstDownloadEqualsReplayingAllOfHistoryAtOnce"
+],
+"s": 72,
+"n": "32/32"
+},
+"21007": {
+"r": "caught by a new test",
+"f": [],
+"s": 11,
+"n": "13/13"
+},
+"21008": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.ModelVersionTests.DowngradeWithAnInterceptorDoesNotReadSnapshotsOfUnknownEntityTypes"
+],
+"s": 3,
+"n": "2/2"
+},
+"21009": {
+"r": "caught by a new test",
+"f": [],
+"s": 0,
+"n": "0/0"
+},
+"21010": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.ProjectedEntityInterceptorTests.Previous_is_null_when_a_commit_before_all_history_replays_from_nothing"
+],
+"s": 5,
+"n": "26/26"
+},
+"21011": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.ProjectedEntityInterceptorTests.Config_delegate_notifies_create"
+],
+"s": 3,
+"n": "2/2"
+},
+"21012": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.ProjectedEntityInterceptorTests.Config_delegate_notifies_create"
+],
+"s": 6,
+"n": "27/27"
+},
+"21013": {
+"r": "uncovered",
+"f": [],
+"s": 0,
+"n": "0/0"
+},
+"21014": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.RepositoryTests.DeleteSnapshotsAfter_DeletesSnapshotsAfterCommitByCount"
+],
+"s": 69,
+"n": "196/196"
+},
+"21015": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Syncable.CrossSyncableTests.DataModelAndJsonSyncable_CanSyncBidirectionally"
+],
+"s": 12,
+"n": "306/306"
+},
+"21016": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.RepositoryTests.SnapshotViewAsOf_FiltersByCommitId"
+],
+"s": 3,
+"n": "308/308"
+},
+"22001": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.BatchedRebuildTests.ALargeFirstDownloadEqualsReplayingAllOfHistoryAtOnce"
+],
+"s": 61,
+"n": "32/32"
+},
+"22002": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.UnreadableChangeTests.AnyOrderOfArrivalGivesTheSameState(seed: 6)"
+],
+"s": 4,
+"n": "31/31"
+},
+"22003": {
+"r": "survived",
+"f": [],
+"s": 26,
+"n": "15/15"
+},
+"22004": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Db.RewoundProjectionTests.InterceptorsHearOnceAboutEachRowThatComesBack"
+],
+"s": 7,
+"n": "28/28"
+},
+"22005": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.ProjectedEntityInterceptorTests.EnableProjectedTables_false_does_not_notify"
+],
+"s": 2,
+"n": "1/1"
+},
+"23001": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Db.RewoundProjectionTests.RowsComeBackWhenALateCommitStopsACascade(withInterceptor: True)"
+],
+"s": 10,
+"n": "75/75"
+},
+"23002": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.UnknownProjectedTableTests.UpgradingAgainFillsTheTable"
+],
+"s": 4,
+"n": "324/324"
+},
+"24001": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.ModelAtCommitTests.EditingAReadEntityDoesNotChangeTheNextRead"
+],
+"s": 3,
+"n": "5/5"
+},
+"24002": {
+"r": "caught by a new test",
+"f": [],
+"s": 3,
+"n": "2/2"
+},
+"25001": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.SyncTests.AChangeWrittenAfterASyncWins_ThoughTheOtherClockIsAhead(restarted: True)"
+],
+"s": 4,
+"n": "2/2"
+},
+"26001": {
+"r": "survived",
+"f": [],
+"s": 24,
+"n": "27/27"
+},
+"26002": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Syncable.SyncableTests.SyncWith_ReturnsOnlyCommitsTheReceiverDidNotHave(localBackend: DataModel, remoteBackend: JsonSyncable)"
+],
+"s": 4,
+"n": "27/27"
+},
+"26003": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.JsonSyncableTests.AppendingRemovesFragmentWhenFileHasNoCompleteLines"
+],
+"s": 18,
+"n": "28/28"
+},
+"26004": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.JsonSyncableTests.AppendingRemovesFragmentWhenFileHasNoCompleteLines"
+],
+"s": 2,
+"n": "3/3"
+},
+"26005": {
+"r": "survived",
+"f": [],
+"s": 2,
+"n": "1/1"
+},
+"26006": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.JsonSyncableTests.AppendingRemovesFragmentWhenFileHasNoCompleteLines"
+],
+"s": 2,
+"n": "2/2"
+},
+"26007": {
+"r": "survived",
+"f": [],
+"s": 23,
+"n": "28/28"
+},
+"27001": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Syncable.SyncableTests.CanSyncSimpleChange(localBackend: DataModel, remoteBackend: JsonSyncable)"
+],
+"s": 5,
+"n": "57/57"
+},
+"27002": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Syncable.CrossSyncableTests.DataModelAndJsonSyncable_CanSyncBidirectionally"
+],
+"s": 3,
+"n": "50/50"
+},
+"28001": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Syncable.SyncStateTests.BuildSyncState_HashIgnoresCommitOrder"
+],
+"s": 2,
+"n": "62/62"
+},
+"28002": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Syncable.SyncRecoveryTests.Sync_CanRecoverBothClientsHavingOneOutOfOrderCommitFromSameClient(localBackend: DataModel, remoteBackend: DataModel)"
+],
+"s": 3,
+"n": "62/62"
+},
+"28003": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Syncable.SyncRecoveryTests.SyncMany_RecoversWithinTwoSyncs_WhenRemoteWithholdsCreateForAnotherClientsEdit"
+],
+"s": 6,
+"n": "62/62"
+},
+"28004": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.Syncable.SyncStateTests.BuildSyncState_ADuplicateCommitCancelsOutOfTheHashButNotTheCount"
+],
+"s": 2,
+"n": "40/40"
+},
+"29001": {
+"r": "caught by a new test",
+"f": [],
+"s": 32,
+"n": "19/19"
+},
+"29002": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.LateCommitTests.ALateCommitKeepsACascadeDeleteWhoseSnapshotWasPruned"
+],
+"s": 8,
+"n": "305/305"
+},
+"29003": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.UnreadableChangeTests.TheFirstSkippedChangeIsRemembered(unknownType: True, arrivesLast: True)"
+],
+"s": 49,
+"n": "305/305"
+},
+"30001": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.RegenerateSnapshotsCompactionTests.FirstSyncIntoAnEmptyDatabase_CompactsTheFile"
+],
+"s": 80,
+"n": "89/89"
+},
+"30002": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.UnreadableChangeTests.TheFirstSkippedChangeIsRemembered(unknownType: True, arrivesLast: True)"
+],
+"s": 3,
+"n": "128/128"
+},
+"30003": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.UnreadableChangeTests.TheFirstSkippedChangeIsRemembered(unknownType: True, arrivesLast: True)"
+],
+"s": 3,
+"n": "5/5"
+},
+"30004": {
+"r": "caught",
+"f": [
+"SIL.Harmony.Tests.ModelSnapshotTests.CanGetWordBeforeASpecificCommit"
+],
+"s": 3,
+"n": "1/1"
+}
+}

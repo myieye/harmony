@@ -1,0 +1,15 @@
+10006 SAME after 25 histories, 0 bad, 102 s; 55 18 40 268 75 0 0 0
+10007 SAME after 25 histories, 0 bad, 83 s; 55 18 41 268 75 0 0 0
+12019 SAME after 25 histories, 0 bad, 74 s; 55 18 41 268 75 0 0 0
+13002 SAME after 25 histories, 0 bad, 103 s; 55 18 41 268 75 0 0 0
+2015 SAME after 25 histories, 0 bad, 83 s; 55 18 41 268 75 0 0 0
+1024 SAME after 25 histories, 0 bad, 74 s; 55 18 41 268 75 0 0 0
+2004 SAME after 25 histories, 0 bad, 72 s; 55 18 41 268 75 0 0 0
+2012 SAME after 25 histories, 0 bad, 104 s; 55 18 41 268 75 0 0 0
+2013 seed 1 AggregateException One or more errors occurred. (the row before was Definition{"Id":"ac9a3554-85ea-af44-1393-8dff31365e7d","Text":"definition 10.1","Order":1,"OneWordDefinition":null,"PartOfSpeech":"noun","WordId":"d2d18995-b490-073e-fdb1-92cd7d944b6b","DeletedAt":null}, not ) (    at SIL.Harmony.SyncService.SyncWith(ISyncable localModel, ISyncable remoteModel) in /home/user/wt-hmut2/src/SIL.Harmony/SyncService.cs:line 36
+2013 DIFFERS after 1 histories, 1 bad, 2 s; 0 1 0 5 0 0 0 0
+2016 SAME after 25 histories, 0 bad, 79 s; 55 18 41 268 75 0 0 0
+2012 seed 274 Wrong after write: table Example has 7AFFF253-9A8F-43E5-9F83-D164FA8623AD589FCA67-7DBC-C83F-57EE-AB3D014747C1|589FCA67-7DBC-C83F-57EE-AB3D014747C1|D93A1D96-87C9-ACA2-C049-B37C95A11336||AAAFscnDzwQAAAEECgdleGFtcGxlAAcBAQAAAQEAAA== instead of 7AFFF253-9A8F-43E5-9F83-D 
+2012 DIFFERS after 175 histories, 1 bad, 537 s; 378 217 302 1826 549 0 0 0
+2012 seed 512 Wrong after sync of 11: table Example has  instead of 0CD8550D-6DD4-0F64-B17C-BAADCC3EDE1E04BA641D-1C76-0D18-6FE7-2292490FB6A9|04BA641D-1C76-0D18-6FE7-2292490FB6A9|FC9668C7-6DF5-9C9C-0C63-418A2FE5082A||AAAFuO6chQoAAAEECgdleGFtcGxlAAcBAQAAAQEAAA== 203D4F2C-9469-3565- 
+2012 DIFFERS after 13 histories, 1 bad, 59 s; 26 15 20 137 38 0 0 0

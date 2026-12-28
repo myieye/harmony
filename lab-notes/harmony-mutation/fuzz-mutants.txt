@@ -1,0 +1,87 @@
+1001 SAME after 25 histories, 0 bad, 85 s; 32 24 36 248 71 0 0 0
+1003 SAME after 25 histories, 0 bad, 66 s; 32 24 36 248 71 0 0 0
+1006 seed 2 Wrong after sync of 2: found SkippedChange { ChangeType = SetTagChange, CommitId = 4ed60fba-1fcb-a610-9293-37836b10ae2f, Index = 1, AuthoredModelVersion = 2, Reason =  }, skipped SkippedChange { ChangeType = SetTagChange, CommitId = 3ca886f7-46e6-ed80-8168-bd10e2e3d 
+1006 DIFFERS after 2 histories, 1 bad, 5 s; 1 1 1 21 1 0 0 0
+1013 SAME after 25 histories, 0 bad, 71 s; 32 24 36 248 71 0 0 0
+1014 SAME after 25 histories, 0 bad, 72 s; 32 24 36 248 71 0 0 0
+1015 SAME after 25 histories, 0 bad, 74 s; 32 24 36 248 71 0 0 0
+1016 seed 2 Wrong after sync of 11: snapshot 8dd8c771-e7e8-9db5-321e-fac9fc05d497 de90d431-0235-5b96-b37c-b413aba1972a False True Definition [a37f7db4-d27a-034f-19ce-64c757c651b6] {"Id":"8dd8c771-e7e8-9db5-321e-fac9fc05d497","Text":"definition 12.1","Order":1,"OneWordDefinition 
+1016 DIFFERS after 2 histories, 1 bad, 6 s; 1 2 3 22 1 0 0 0
+1021 seed 2 Wrong after sync of 11: snapshot b9c55050-58bd-e1e5-a445-366631090c34 89312235-a870-1e9b-b4a4-71187b0dfd03 False True Definition [01af4e72-050f-0e26-566a-b34b8a588c97] {"Id":"b9c55050-58bd-e1e5-a445-366631090c34","Text":"verified 16.1","Order":1,"OneWordDefinition": 
+1021 DIFFERS after 2 histories, 1 bad, 5 s; 1 2 3 22 1 0 0 0
+1024 SAME after 25 histories, 0 bad, 74 s; 32 24 36 248 71 0 0 0
+1026 seed 2 Wrong after sync of 7: snapshot dedeb0bc-a64d-15d6-923c-f941295a5fc9 89312235-a870-1e9b-b4a4-71187b0dfd03 False True Example [8dd8c771-e7e8-9db5-321e-fac9fc05d497] {"Id":"dedeb0bc-a64d-15d6-923c-f941295a5fc9","DeletedAt":"2026-01-01T00:22:47.0087207+00:00","Definiti 
+1026 DIFFERS after 2 histories, 1 bad, 6 s; 1 2 3 23 1 0 0 0
+1031 seed 1 SqliteException SQLite Error 19: 'FOREIGN KEY constraint failed'.    at Microsoft.Data.Sqlite.SqliteException.ThrowExceptionForRC(Int32 rc, sqlite3 db)
+1031 DIFFERS after 1 histories, 1 bad, 2 s; 1 1 0 8 0 0 0 0
+1045 seed 2 Wrong after sync of 2: found SkippedChange { ChangeType = NewDefinitionChange, CommitId = b69a9ad5-23f8-3624-8add-e4b938a36309, Index = 1, AuthoredModelVersion = 2, Reason = System.NotSupportedException: verified 69.1 The unsupported member type is located on type ' 
+1045 DIFFERS after 2 histories, 1 bad, 5 s; 1 1 1 21 1 0 0 0
+1047 SAME after 25 histories, 0 bad, 69 s; 32 24 36 248 71 0 0 0
+2001 SAME after 25 histories, 0 bad, 68 s; 32 24 36 248 71 0 0 0
+2003 SAME after 25 histories, 0 bad, 68 s; 32 24 36 248 71 0 0 0
+2004 SAME after 25 histories, 0 bad, 98 s; 32 24 36 248 71 0 0 0
+2005 SAME after 25 histories, 0 bad, 90 s; 32 24 36 248 71 0 0 0
+2012 SAME after 25 histories, 0 bad, 66 s; 32 24 36 248 71 0 0 0
+2013 SAME after 25 histories, 0 bad, 65 s; 32 24 36 248 71 0 0 0
+2014 seed 8 Wrong after last update from 1, listing 0, major False: 8 entities instead of 11 
+2014 DIFFERS after 8 histories, 1 bad, 20 s; 9 8 10 81 12 0 0 0
+2015 SAME after 25 histories, 0 bad, 66 s; 32 24 36 248 71 0 0 0
+2016 SAME after 25 histories, 0 bad, 67 s; 32 24 36 248 71 0 0 0
+2019 SAME after 25 histories, 0 bad, 67 s; 32 24 36 248 71 0 0 0
+2025 SAME after 25 histories, 0 bad, 66 s; 32 24 36 248 71 0 0 0
+3005 SAME after 25 histories, 0 bad, 67 s; 32 24 36 248 71 0 0 0
+3008 seed 1 SqliteException SQLite Error 19: 'FOREIGN KEY constraint failed'.    at Microsoft.Data.Sqlite.SqliteException.ThrowExceptionForRC(Int32 rc, sqlite3 db)
+3008 DIFFERS after 1 histories, 1 bad, 2 s; 1 1 0 8 0 0 0 0
+3009 SAME after 25 histories, 0 bad, 66 s; 32 24 36 248 71 0 0 0
+3010 seed 13 Wrong after from version 2 to 1: table Definition has |591BF1C1-9CD0-C67A-EF09-1ACF42FB94E5|||1|noun|verified 53.1|153BC709-1581-B8EE-B078-FDB8DC8FB94A ACD87666-0595-4E0E-3097-62EC199493D7AF348C6D-9F18-2002-F561-8FAFB2B1920A|AF348C6D-9F18-2002-F561-8FAFB2B1920A|||1| 
+3010 DIFFERS after 13 histories, 1 bad, 36 s; 12 16 14 139 33 0 0 0
+3012 SAME after 25 histories, 0 bad, 81 s; 32 24 36 248 71 0 0 0
+3013 SAME after 25 histories, 0 bad, 70 s; 32 24 36 248 71 0 0 0
+3014 SAME after 25 histories, 0 bad, 68 s; 32 24 36 248 71 0 0 0
+3015 SAME after 25 histories, 0 bad, 79 s; 32 24 36 248 71 0 0 0
+3016 SAME after 25 histories, 0 bad, 98 s; 32 24 36 248 71 0 0 0
+3017 SAME after 25 histories, 0 bad, 84 s; 32 24 36 248 71 0 0 0
+3033 SAME after 25 histories, 0 bad, 77 s; 32 24 36 248 71 0 0 0
+3042 SAME after 25 histories, 0 bad, 72 s; 32 24 36 248 71 0 0 0
+3046 seed 3 Wrong after write: found SkippedChange { ChangeType = delete:Tag, CommitId = 4ccd1355-5c20-4ef4-a132-73cb9dd1967f, Index = 0, AuthoredModelVersion = 2, Reason = System.NotSupportedException: type DeleteChange<Tag> does not support NewEntity, because it inherits from 
+3046 DIFFERS after 3 histories, 1 bad, 8 s; 2 2 4 33 2 0 0 0
+3048 seed 11 NotSupportedException type CountChange does not support NewEntity, because it inherits from EditChange, this means it must be called with an existing entity, not a newly generated one. CommitId: 35ec07d4-17e9-84f7-c08e-effa566f3838, EntityId: 6973d91d-6c51-8e07-8a0f-baa7e583a040    at SIL.Harmony.Changes.EditChange`1.NewEntity(Commit commit, IChangeContext context) in /home/user/wt-hmut/src/SIL.Harmony/Changes/EditChange.cs:line 10
+3048 DIFFERS after 11 histories, 1 bad, 32 s; 12 11 13 115 31 0 0 0
+3050 seed 1 NotSupportedException type MoveDefinitionChange does not support NewEntity, because it inherits from EditChange, this means it must be called with an existing entity, not a newly generated one. CommitId: 7281f67d-0210-47af-bd3a-520225733018, EntityId: 5437855e-9a35-eaac-8544-af1393    at SIL.Harmony.Changes.EditChange`1.NewEntity(Commit commit, IChangeContext context) in /home/user/wt-hmut/src/SIL.Harmony/Changes/EditChange.cs:line 10
+3050 DIFFERS after 1 histories, 1 bad, 2 s; 0 1 0 3 0 0 0 0
+3051 seed 1 NotSupportedException type DeleteChange<Definition> does not support NewEntity, because it inherits from EditChange, this means it must be called with an existing entity, not a newly generated one. CommitId: 398b37e0-dfbd-4da1-adfd-48391504aae6, EntityId: 4025cd60-b63b-994f-fa25-2e    at SIL.Harmony.Changes.EditChange`1.NewEntity(Commit commit, IChangeContext context) in /home/user/wt-hmut/src/SIL.Harmony/Changes/EditChange.cs:line 10
+3051 DIFFERS after 1 histories, 1 bad, 3 s; 1 1 0 9 0 0 0 0
+3053 seed 7 SqliteException SQLite Error 19: 'UNIQUE constraint failed: Snapshots.CommitId, Snapshots.EntityId'.    at Microsoft.Data.Sqlite.SqliteException.ThrowExceptionForRC(Int32 rc, sqlite3 db)
+3053 DIFFERS after 7 histories, 1 bad, 16 s; 7 5 9 58 9 0 0 0
+4002 SAME after 25 histories, 0 bad, 71 s; 32 24 36 248 71 0 0 0
+5003 seed 2 NotSupportedException type DeleteChange<Definition> does not support NewEntity, because it inherits from EditChange, this means it must be called with an existing entity, not a newly generated one. CommitId: 42cc3ea8-9140-dafa-d7ff-358d04ae36c7, EntityId: 8dd8c771-e7e8-9db5-321e-fa    at SIL.Harmony.Changes.EditChange`1.NewEntity(Commit commit, IChangeContext context) in /home/user/wt-hmut/src/SIL.Harmony/Changes/EditChange.cs:line 10
+5003 DIFFERS after 2 histories, 1 bad, 6 s; 1 2 4 24 1 0 0 0
+5004 SAME after 25 histories, 0 bad, 69 s; 32 24 36 248 71 0 0 0
+5007 SAME after 25 histories, 0 bad, 82 s; 32 24 36 248 71 0 0 0
+5008 SAME after 25 histories, 0 bad, 70 s; 32 24 36 248 71 0 0 0
+5009 seed 5 Wrong after sync of 6: snapshot 53546e10-75b3-c171-17f5-7823cc8732d2 81d48a40-a197-36de-8aab-e3453c739738 False False Word [53546e10-75b3-c171-17f5-7823cc8732d2] {"Text":"word 0.0","Note":"note 3.0","Id":"53546e10-75b3-c171-17f5-7823cc8732d2","DeletedAt":null,"Anton 
+5009 DIFFERS after 5 histories, 1 bad, 13 s; 5 4 5 51 6 0 0 0
+5010 seed 7 SqliteException SQLite Error 19: 'FOREIGN KEY constraint failed'.    at Microsoft.Data.Sqlite.SqliteException.ThrowExceptionForRC(Int32 rc, sqlite3 db)
+5010 DIFFERS after 7 histories, 1 bad, 15 s; 7 5 9 58 9 0 0 0
+5013 seed 9 Wrong after sync of 12: other state at a commit 
+5013 DIFFERS after 9 histories, 1 bad, 22 s; 11 8 10 85 14 0 0 0
+5015 seed 2 Wrong after sync of 7: other state at a commit 
+5015 DIFFERS after 2 histories, 1 bad, 5 s; 1 2 3 23 1 0 0 0
+7008 SAME after 25 histories, 0 bad, 70 s; 32 24 36 248 71 0 0 0
+10002 SAME after 25 histories, 0 bad, 68 s; 32 24 36 248 71 0 0 0
+10006 SAME after 25 histories, 0 bad, 67 s; 32 24 36 248 71 0 0 0
+10007 SAME after 25 histories, 0 bad, 69 s; 32 24 36 248 71 0 0 0
+10013 seed 14 Wrong after last update from 0, listing 2, major False: snapshot 5a8e3b92-9c0f-ea2b-f507-80ea1293d074 474cb98d-0859-4e59-904a-77467e95f9e2 False False Word [] {"Text":"upper 8.0","Note":null,"Id":"5a8e3b92-9c0f-ea2b-f507-80ea1293d074","DeletedAt":null,"Antonym":null 
+10013 DIFFERS after 14 histories, 1 bad, 42 s; 18 17 14 156 39 0 0 0
+10019 SAME after 25 histories, 0 bad, 67 s; 32 24 36 248 71 0 0 0
+12004 SAME after 25 histories, 0 bad, 68 s; 32 24 36 248 71 0 0 0
+12007 SAME after 25 histories, 0 bad, 67 s; 32 24 36 248 71 0 0 0
+12010 SAME after 25 histories, 0 bad, 69 s; 32 24 36 248 71 0 0 0
+12013 SAME after 25 histories, 0 bad, 71 s; 32 24 36 248 71 0 0 0
+12014 seed 8 NotSupportedException type CountChange does not support NewEntity, because it inherits from EditChange, this means it must be called with an existing entity, not a newly generated one. CommitId: 87aef70f-5fa6-45a1-8a12-4c543a8c99e3, EntityId: 7e9218ed-1c15-7e8b-4149-13efe5847043    at SIL.Harmony.Changes.EditChange`1.NewEntity(Commit commit, IChangeContext context) in /home/user/wt-hmut/src/SIL.Harmony/Changes/EditChange.cs:line 10
+12014 DIFFERS after 8 histories, 1 bad, 19 s; 8 7 10 68 9 0 0 0
+12015 SAME after 25 histories, 0 bad, 68 s; 32 24 36 248 71 0 0 0
+12017 SAME after 25 histories, 0 bad, 68 s; 32 24 36 248 71 0 0 0
+12019 SAME after 25 histories, 0 bad, 73 s; 32 24 36 248 71 0 0 0
+12020 SAME after 25 histories, 0 bad, 73 s; 32 24 36 248 71 0 0 0
+12021 SAME after 25 histories, 0 bad, 68 s; 32 24 36 248 71 0 0 0

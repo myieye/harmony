@@ -370,7 +370,7 @@ public class HistoryFuzzTests
         var cascades = random.Next(2) == 0; var ids = new Known(); var usable = new Known(); HashSet<Guid> unread = []; List<Commit> commits = []; var time = start;
         for (var i = 0; i < count; i++)
         {
-            if (random.Next(3) > 0)
+            if (i == 1 || random.Next(3) > 0)
             {
                 time = random.Next(3) == 0 ? time.AddTicks(random.Next(1, 9000)) : time.AddSeconds(random.Next(1, 100)).AddTicks(random.Next(3) * 5_000_000);
                 usable = new Known { Words = [.. ids.Words], Definitions = [.. ids.Definitions], Examples = [.. ids.Examples], Tags = [.. ids.Tags], WordTags = [.. ids.WordTags] };
