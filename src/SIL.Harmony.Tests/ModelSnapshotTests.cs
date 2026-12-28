@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using SIL.Harmony.Sample.Changes;
 using SIL.Harmony.Sample.Models;
 
 namespace SIL.Harmony.Tests;
@@ -194,5 +195,25 @@ public class ModelSnapshotTests : DataModelTestBase
         var latestSnapshotEntry = latestSnapshot.Entity.Is<Word>();
         var entitySnapshotEntry = entitySnapshot.Entity.Is<Word>();
         entitySnapshotEntry.Text.Should().Be(latestSnapshotEntry.Text);
+    }
+
+    /// <summary>the commits after the checkpoint are replayed onto the entities it already has, and what refers to them</summary>
+    [Fact]
+    public async Task GetSnapshotsAtCommit_BetweenCheckpoints_BuildsOnTheCheckpoint()
+    {
+        Guid wordId = Guid.NewGuid(), definitionId = Guid.NewGuid();
+        await WriteNextChange([SetWord(wordId, "word"), NewDefinition(wordId, "a definition", "noun", definitionId: definitionId)]);
+        var note = NextCommit(new SetWordNoteChange(wordId, "a note"));
+        var delete = NextCommit(DeleteWord(wordId));
+        await AddCommitsViaSync([note, delete, NextCommit(SetWord(wordId, "later"))]);
+        (await DbContext.Commits.AsNoTracking().Where(c => !c.IsSnapshotCheckpoint).Select(c => c.Id).ToArrayAsync(TestContext.Current.CancellationToken))
+            .Should().BeEquivalentTo([note.Id, delete.Id], "otherwise nothing is replayed");
+
+        var atNote = await DataModel.GetSnapshotsAtCommit(note);
+        var atDelete = await DataModel.GetSnapshotsAtCommit(delete);
+
+        atNote[wordId].Entity.DbObject.Should().BeOfType<Word>().Which.Should().BeEquivalentTo(new { Text = "word", Note = "a note" });
+        atNote[definitionId].EntityIsDeleted.Should().BeFalse();
+        atDelete.Values.Should().HaveCount(2).And.OnlyContain(s => s.EntityIsDeleted && s.CommitId == delete.Id);
     }
 }
