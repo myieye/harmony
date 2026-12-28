@@ -226,7 +226,7 @@ public override async ValueTask ApplyChange(Word entity, IChangeContext context)
 {
     //an earlier move got here first
     if (entity.ImageResourceId != ImageId) return;
-    if (await context.IsObjectDeleted(ToWordId)) return;
+    if (await context.GetCurrent<Word>(ToWordId) is not { DeletedAt: null }) return;
 
     entity.ImageResourceId = null;
     context.Emit(new AddWordImageChange(ToWordId, ImageId));
@@ -251,7 +251,8 @@ A reaction keeps a derived value current, but it can't give it a first value: no
 
 #### How they apply
 - Dynamic changes apply right after the change that caused them, first in first out, before the next change of the commit. A dynamic change can emit, and what it emits joins the back of the same queue. After each change Harmony's delete cascade runs first, then your reactions. Only the delete cascade jumps the queue: when it deletes an entity, that entity's own referrers come before the ones still waiting.
-- A dynamic change applies like an authored one: it can edit, create, delete or revive, and reads through the same `IChangeContext`. One rule differs: an edit of an entity that never existed is skipped where an authored one throws. It applies to a deleted entity, so check `IsObjectDeleted` when that matters.
+- A dynamic change applies like an authored one: it can edit, create, delete or revive, and reads through the same `IChangeContext`. One rule differs: an edit of an entity that never existed is skipped where an authored one throws. It applies to a deleted entity, so check for that when it matters.
+- When an app can give one id to two types, for example because it derives ids from data, read a referenced entity with `GetCurrent<T>`, which returns null for another type. `IsObjectDeleted` doesn't look at the type, and a row that points at a parent of the wrong type breaks its foreign key, so that sync and every later one fails.
 - A dynamic change that creates an entity needs `HarmonyConfig.MissingEntityHandling = MissingEntityHandling.Skip`. A commit that arrives late can make replay stop creating the entity, and an authored edit a user made to it is then left without a target. With the default, `Throw`, that edit fails the sync; with `Skip`, replay skips it and logs a warning. Authoring an edit of an entity that never existed throws either way. Changing the setting needs a model version.
 - `GetObjectsReferencing` and `GetObjectsOfType` return entities ordered by id, so a loop over them emits in the same order on every client.
 - A dynamic change type needs no `$type` name and is not listed in a model version.

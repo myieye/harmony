@@ -106,6 +106,31 @@ public class RolledBackProjectionTests : DataModelTestBase
         await this.AssertMatchesRegeneration();
     }
 
+    /// <summary>
+    /// Only possible when an app gives one id to two types. The old row goes, so a change that creates a child must not
+    /// take the other entity for its parent: that row would break the foreign key, now and in every later sync.
+    /// </summary>
+    [Fact]
+    public async Task AnIdALateCommitGivesToAnotherTypeTakesTheChildrenOfItsOldTypeWithIt()
+    {
+        var tag = Guid.NewGuid();
+        await WriteNextChange(new SetTagChange(tag, "tag"));
+        Guid word = Guid.NewGuid(), wordTag = Guid.NewGuid(), definition = Guid.NewGuid(), example = Guid.NewGuid();
+        await WriteNextChange(SetWord(word, "a word"));
+        await WriteNextChange(new TagWordChange(new WordTag { Id = wordTag, WordId = word, TagId = tag }));
+        await WriteNextChange(NewDefinition(_c, "a definition", "noun", definitionId: definition));
+        await WriteNextChange(NewExampleChange.FromString(definition, "an example", example));
+
+        await AddCommitsViaSync([CommitAt(_noteSet.DateTime.AddHours(1), new SetTagChange(word, "no word"), new SetTagChange(definition, "no definition"))]);
+        //the next sync replays it all again
+        await AddCommitsViaSync([CommitAt(_noteSet.DateTime.AddHours(2), new SetTagChange(tag, "renamed"))]);
+
+        (await DataModel.GetLatest<Tag>(word))!.Text.Should().Be("no word");
+        (await DataModel.GetLatest<WordTag>(wordTag))!.DeletedAt.Should().NotBeNull();
+        (await DataModel.GetLatest<Example>(example))!.DeletedAt.Should().NotBeNull();
+        await this.AssertMatchesRegeneration();
+    }
+
     [Fact]
     public async Task ARowUnderAParentTheReplayNoLongerCreatesKeepsItsChildren()
     {

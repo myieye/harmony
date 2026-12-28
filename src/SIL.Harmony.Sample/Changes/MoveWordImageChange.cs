@@ -25,7 +25,7 @@ public class MoveWordImageChange(Guid entityId, Guid imageId, Guid toWordId) : E
         //an earlier move, or a delete of the image, got here first
         if (entity.ImageResourceId != ImageId) return;
         //an emitted change applies to a deleted entity, so the image would be lost with the word
-        if (await context.IsObjectDeleted(ToWordId)) return;
+        if (await context.GetCurrent<Word>(ToWordId) is not { DeletedAt: null }) return;
 
         entity.ImageResourceId = null;
         context.Emit(new AddWordImageChange(ToWordId, ImageId));

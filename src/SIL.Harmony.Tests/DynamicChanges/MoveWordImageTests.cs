@@ -86,6 +86,18 @@ public class MoveWordImageTests : DataModelTestBase
     }
 
     [Fact]
+    public async Task AMoveToSomethingThatIsNoWordLeavesTheImageWhereItWas()
+    {
+        var tag = Guid.NewGuid();
+        await WriteNextChange(new SetTagChange(tag, "a tag"));
+
+        await AddCommitsViaSync([NextCommit(new MoveWordImageChange(_a, _image, tag))]);
+
+        (await ImageOf(_a)).Should().Be(_image);
+        await this.AssertMatchesRegeneration();
+    }
+
+    [Fact]
     public async Task ALateDeleteOfTheTargetSortedBeforeTheMoveUndoesIt()
     {
         var move = await WriteNextChange(new MoveWordImageChange(_a, _image, _b));
