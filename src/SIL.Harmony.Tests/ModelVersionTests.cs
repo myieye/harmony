@@ -11,6 +11,7 @@ using SIL.Harmony.Resource;
 using SIL.Harmony.Sample;
 using SIL.Harmony.Sample.Changes;
 using SIL.Harmony.Sample.Models;
+using SIL.Harmony.Tests.DynamicChanges;
 
 namespace SIL.Harmony.Tests;
 
@@ -25,8 +26,16 @@ public class ModelVersionTests() : DataModelTestBase(configure: OldApp)
     /// <summary>knows <see cref="SetWordNoteChange"/>, but applies it the old way</summary>
     private static void OldApp(IServiceCollection services)
     {
-        services.Configure<HarmonyConfig>(config => config.UnknownChangeHandling = UnknownChangeHandling.Fallback);
+        services.Configure<HarmonyConfig>(config =>
+        {
+            config.UnknownChangeHandling = UnknownChangeHandling.Fallback;
+            //the sample has moved on since; these tests start from the app as it was at version 0
+            config.SampleAtVersionZero();
+        });
     }
+
+    private static readonly IReadOnlyList<RegisteredChangeType> VersionZeroChangeTypes =
+        new ModelVersionBuilder().Add(0, "Before model versions", CrdtSampleKernel.VersionZero).ChangeTypes;
 
     /// <summary>
     /// replaces the sample's versions with a version 0 that runs <paramref name="first"/> (by default the sample's
@@ -39,7 +48,7 @@ public class ModelVersionTests() : DataModelTestBase(configure: OldApp)
         config.ModelVersionBuilder.Add(0, "Before model versions", v =>
         {
             first(v);
-            var others = SampleConfig.ChangeTypes.Where(ct =>
+            var others = VersionZeroChangeTypes.Where(ct =>
                 !v.Changes.ContainsKey(ct.Discriminator) // skip what first listed
                 && ct.Discriminator != without);
             foreach (var changeType in others) v.Change(changeType);

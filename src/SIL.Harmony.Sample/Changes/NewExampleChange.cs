@@ -41,7 +41,7 @@ public class NewExampleChange : CreateChange<Example>, ISelfNamedType<NewExample
             Id = EntityId,
             DefinitionId = DefinitionId,
             YTextBlob = UpdateBlob,
-            DeletedAt = await context.IsObjectDeleted(DefinitionId) ? commit.DateTime : null
+            DeletedAt = await context.GetCurrent<Definition>(DefinitionId) is { DeletedAt: null } ? null : commit.DateTime
         };
     }
 }

@@ -22,7 +22,7 @@ public class NewDefinitionChange(Guid entityId) : CreateChange<Definition>(entit
             OneWordDefinition = OneWordDefinition,
             PartOfSpeech = PartOfSpeech,
             WordId = WordId,
-            DeletedAt = await context.IsObjectDeleted(WordId) ? commit.DateTime : null
+            DeletedAt = await context.GetCurrent<Word>(WordId) is { DeletedAt: null } ? null : commit.DateTime
         };
     }
 }

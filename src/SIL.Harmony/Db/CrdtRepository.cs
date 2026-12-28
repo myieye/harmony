@@ -194,9 +194,17 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
         return new DbSnapshotView(_dbContext, null, index);
     }
 
-    public async Task DeleteSnapshotsAfter(Commit commit)
+    /// <returns>
+    /// by entity id, the first snapshot of each entity created after the commit, which therefore has no snapshot left.
+    /// Empty without projected tables, whose stale rows are all it is for
+    /// </returns>
+    public async Task<Dictionary<Guid, ObjectSnapshot>> DeleteSnapshotsAfter(Commit commit)
     {
+        var rewoundRoots = ProjectsTables
+            ? await SnapshotsAfter(commit).AsNoTracking().Where(s => s.IsRoot).Include(s => s.Commit).ToDictionaryAsync(s => s.EntityId)
+            : [];
         await SnapshotsAfter(commit).ExecuteDeleteAsync();
+        return rewoundRoots;
     }
 
     private IQueryable<ObjectSnapshot> SnapshotsAfter(Commit commit)
@@ -437,11 +445,11 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
     /// <summary>
     /// Saves the snapshots and, with them, which commits a later replay can resume from.
     /// </summary>
-    /// <param name="restoredSnapshots">already saved snapshots that are current again, so their projected rows have to go back to them</param>
+    /// <param name="staleRows">projected rows to rewrite or remove besides those of <paramref name="snapshots"/></param>
     /// <param name="preBatchSnapshots">becomes <see cref="ProjectedEntityChange.Previous"/>; null leaves it null</param>
     public Task AddSnapshots(IEnumerable<ObjectSnapshot> snapshots,
         IReadOnlyList<CheckpointFlag> checkpointFlags,
-        IReadOnlyCollection<ObjectSnapshot>? restoredSnapshots = null,
+        IReadOnlyCollection<ProjectedWrite>? staleRows = null,
         IReadOnlyDictionary<Guid, ObjectSnapshot?>? preBatchSnapshots = null)
     {
         SetCheckpointFlags(checkpointFlags);
@@ -450,8 +458,8 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
         return _fastProjection.AddSnapshotsRawAsync(
             _dbContext,
             snapshotList,
-            restoredSnapshots,
-            notify ? latest => NotifyProjectedChanges(latest, preBatchSnapshots, _interceptors) : null);
+            staleRows,
+            notify ? writes => NotifyProjectedChanges(writes, preBatchSnapshots, _interceptors) : null);
     }
 
     /// <summary>the commits are tracked, so the flags ride along on the next save</summary>
@@ -497,7 +505,8 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
         await _fastProjection.RefillAsync(_dbContext, current);
         foreach (var interceptor in rebuiltInterceptors)
             await interceptor.OnProjectedTablesRebuilt(_dbContext);
-        if (notified is { Count: > 0 }) await NotifyProjectedChanges(notified, preBatchSnapshots: null, batchInterceptors);
+        if (notified is { Count: > 0 }) await NotifyProjectedChanges(
+            [.. notified.Select(s => new ProjectedWrite(s, IsDelete: s.EntityIsDeleted))], preBatchSnapshots: null, batchInterceptors);
     }
 
     private async IAsyncEnumerable<ObjectSnapshot> CurrentSnapshotsInOrder(IReadOnlyList<Guid> entityIds)
@@ -523,12 +532,12 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
         _crdtConfig.Value.OnProjectedEntitiesChanged,
         HarmonyConfig.DefaultOnProjectedEntitiesChanged);
 
-    private async ValueTask NotifyProjectedChanges(IReadOnlyCollection<ObjectSnapshot> latest,
+    private async ValueTask NotifyProjectedChanges(IReadOnlyCollection<ProjectedWrite> writes,
         IReadOnlyDictionary<Guid, ObjectSnapshot?>? preBatchSnapshots,
         IReadOnlyList<IProjectedEntityInterceptor> interceptors)
     {
-        var changes = new List<ProjectedEntityChange>(latest.Count);
-        foreach (var snapshot in latest)
+        var changes = new List<ProjectedEntityChange>(writes.Count);
+        foreach (var (snapshot, isDelete) in writes)
         {
             var entity = snapshot.Entity.DbObject;
             changes.Add(new ProjectedEntityChange
@@ -536,7 +545,7 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
                 Entity = entity,
                 EntityId = snapshot.EntityId,
                 ClrType = entity.GetType(),
-                Kind = snapshot.EntityIsDeleted ? ProjectedChangeKind.Delete : ProjectedChangeKind.Upsert,
+                Kind = isDelete ? ProjectedChangeKind.Delete : ProjectedChangeKind.Upsert,
                 Snapshot = snapshot,
                 Previous = preBatchSnapshots?.GetValueOrDefault(snapshot.EntityId) is { EntityIsDeleted: false } previous
                     && previous.Entity.DbObject.GetType() == entity.GetType()

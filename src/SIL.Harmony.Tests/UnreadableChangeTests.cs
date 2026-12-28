@@ -10,6 +10,7 @@ using SIL.Harmony.Sample;
 using SIL.Harmony.Sample.Changes;
 using SIL.Harmony.Sample.Models;
 using SIL.Harmony.Tests.Db;
+using SIL.Harmony.Tests.DynamicChanges;
 
 namespace SIL.Harmony.Tests;
 
@@ -53,6 +54,7 @@ public class UnreadableChangeTests : IAsyncLifetime
         services.Configure<HarmonyConfig>(config =>
         {
             config.UnknownChangeHandling = UnknownChangeHandling.Fallback;
+            config.SampleAtVersionZero();
             config.ConfigureJsonOptions(options => options.Converters.Add(new FixedList()));
         });
     }
@@ -64,7 +66,7 @@ public class UnreadableChangeTests : IAsyncLifetime
         services.Configure<HarmonyConfig>(config =>
         {
             config.UnknownChangeHandling = UnknownChangeHandling.Fallback;
-            config.ModelVersionBuilder.Add(1, "New value", AddNewValue);
+            config.SampleAtVersionZero().Add(1, "New value", AddNewValue);
         });
     }
 
@@ -236,6 +238,7 @@ public class UnreadableChangeTests : IAsyncLifetime
         await using var old = new DataModelTestBase(configure: services => services.Configure<HarmonyConfig>(config =>
         {
             config.UnknownChangeHandling = UnknownChangeHandling.Fallback;
+            config.SampleAtVersionZero();
             config.ConfigureJsonOptions(options => options.Converters.Add(new FixedList(value => error switch
             {
                 Error.Argument => new ArgumentException(value),
@@ -303,7 +306,10 @@ public class UnreadableChangeTests : IAsyncLifetime
         await Write(_old, new NewWordChange(wordId, "word"));
         var before = await State(_old);
         await using var sameVersion = new DataModelTestBase(configure: services => services.Configure<HarmonyConfig>(config =>
-            config.UnknownChangeHandling = UnknownChangeHandling.Fallback));
+        {
+            config.UnknownChangeHandling = UnknownChangeHandling.Fallback;
+            config.SampleAtVersionZero();
+        }));
         await Sync(sameVersion, _old);
         await sameVersion.WriteChange(_newClient, _time.AddMinutes(1), new SetWordNoteChange(wordId, NewValue));
 
@@ -326,7 +332,7 @@ public class UnreadableChangeTests : IAsyncLifetime
         await using var updated = _old.ForkDatabase(services =>
         {
             OldApp(services);
-            services.Configure<HarmonyConfig>(config => config.ModelVersionBuilder.Add(1, "New value", AddNewValue));
+            services.Configure<HarmonyConfig>(config => config.SampleAtVersionZero().Add(1, "New value", AddNewValue));
         });
 
         for (var start = 0; start < 2; start++)
@@ -364,9 +370,9 @@ public class UnreadableChangeTests : IAsyncLifetime
         static void Middle(IServiceCollection services)
         {
             OldApp(services);
-            services.Configure<HarmonyConfig>(config => config.ModelVersionBuilder.Add(1, "Tags", v => v.Change<SetTagChange>()));
+            services.Configure<HarmonyConfig>(config => config.SampleAtVersionZero().Add(1, "Tags", v => v.Change<SetTagChange>()));
         }
-        static void Newest(IServiceCollection services) => services.Configure<HarmonyConfig>(config => config.ModelVersionBuilder
+        static void Newest(IServiceCollection services) => services.Configure<HarmonyConfig>(config => config.SampleAtVersionZero()
             .Add(1, "Tags", v => v.Change<SetTagChange>())
             .Add(2, "New value", AddNewValue));
         await using var newest = new DataModelTestBase(configure: Newest);
@@ -393,9 +399,9 @@ public class UnreadableChangeTests : IAsyncLifetime
         static void Before(IServiceCollection services)
         {
             OldApp(services);
-            services.Configure<HarmonyConfig>(config => config.ModelVersionBuilder.Add(1, "Moves", v => v.Change<RewoundProjectionTests.MoveDefinitionChange>()));
+            services.Configure<HarmonyConfig>(config => config.SampleAtVersionZero().Add(1, "Moves", v => v.Change<RewoundProjectionTests.MoveDefinitionChange>()));
         }
-        static void After(IServiceCollection services) => services.Configure<HarmonyConfig>(config => config.ModelVersionBuilder
+        static void After(IServiceCollection services) => services.Configure<HarmonyConfig>(config => config.SampleAtVersionZero()
             .Add(1, "Moves", v => v.Change<RewoundProjectionTests.MoveDefinitionChange>())
             .Add(2, "New value", AddNewValue));
         await using var newer = new DataModelTestBase(configure: After);
@@ -428,7 +434,7 @@ public class UnreadableChangeTests : IAsyncLifetime
     public async Task AForgottenTypeIsAppliedAfterTheUpdateToo(bool rebuilt)
     {
         static void Forgetful(IServiceCollection services) => services.Configure<HarmonyConfig>(config =>
-            config.ModelVersionBuilder.Add(1, "Forgot the new value", v => v.Change<SetTagChange>()));
+            config.SampleAtVersionZero().Add(1, "Forgot the new value", v => v.Change<SetTagChange>()));
         var wordId = await WriteBefore();
         await Write(_new, new SetWordNoteChange(wordId, NewValue));
         //what is skipped first counts, not what is skipped last
@@ -469,7 +475,7 @@ public class UnreadableChangeTests : IAsyncLifetime
     public async Task TheReplayAfterTheUpdateStartsAtTheOldestOfSkippedAndListedChanges(bool skippedFirst)
     {
         static void Forgetful(IServiceCollection services) => services.Configure<HarmonyConfig>(config =>
-            config.ModelVersionBuilder.Add(1, "Forgot the new value", v => v.Change<SetTagChange>()));
+            config.SampleAtVersionZero().Add(1, "Forgot the new value", v => v.Change<SetTagChange>()));
         var wordId = await WriteBefore();
         IChange[] changes = [new SetWordNoteChange(wordId, NewValue), new SetTagChange(Guid.NewGuid(), "listed")];
         if (!skippedFirst) Array.Reverse(changes);
@@ -520,8 +526,9 @@ public class UnreadableChangeTests : IAsyncLifetime
     [InlineData(1)]
     public async Task ATypeIsAppliedOnceItIsKnownWhateverVersionWroteIt(int version)
     {
-        static void WithoutTags(ModelVersionBuilder versions)
+        static void WithoutTags(HarmonyConfig config)
         {
+            var versions = config.SampleAtVersionZero();
             var known = versions.ChangeTypes.Where(c => c.Discriminator != nameof(SetTagChange)).ToArray();
             versions.Clear();
             versions.Add(0, "Before", v =>
@@ -533,14 +540,14 @@ public class UnreadableChangeTests : IAsyncLifetime
         static void Without(IServiceCollection services)
         {
             OldApp(services);
-            services.Configure<HarmonyConfig>(config => WithoutTags(config.ModelVersionBuilder));
+            services.Configure<HarmonyConfig>(config => WithoutTags(config));
         }
         static void With(IServiceCollection services)
         {
             OldApp(services);
             services.Configure<HarmonyConfig>(config =>
             {
-                WithoutTags(config.ModelVersionBuilder);
+                WithoutTags(config);
                 config.ModelVersionBuilder.Add(1, "Other", _ => { }).Add(2, "Tags", v => v.Change<SetTagChange>());
             });
         }
@@ -655,7 +662,7 @@ public class UnreadableChangeTests : IAsyncLifetime
         }
 
         await using var updated = rebuilt.ForkDatabase(services => services.Configure<HarmonyConfig>(config =>
-            config.ModelVersionBuilder.Add(1, "Forgot the new value", _ => { })));
+            config.SampleAtVersionZero().Add(1, "Forgot the new value", _ => { })));
         await updated.DataModel.ReconcileModelVersions();
 
         (await State(updated)).Should().Be(await State(_new));

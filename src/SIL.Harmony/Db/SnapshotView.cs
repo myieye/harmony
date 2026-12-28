@@ -91,10 +91,12 @@ internal sealed class SnapshotIndex
     private readonly Dictionary<Guid, HashSet<Guid>> _byReference = [];
     private readonly Dictionary<string, HashSet<Guid>> _byTypeName = [];
 
-    public void Add(ObjectSnapshot snapshot)
+    public void Add(ObjectSnapshot snapshot) => Add(snapshot.EntityId, snapshot.TypeName, snapshot.References);
+
+    public void Add(Guid entityId, string typeName, IEnumerable<Guid> references)
     {
-        foreach (var reference in snapshot.References) Add(_byReference, reference, snapshot.EntityId);
-        Add(_byTypeName, snapshot.TypeName, snapshot.EntityId);
+        foreach (var reference in references) Add(_byReference, reference, entityId);
+        Add(_byTypeName, typeName, entityId);
     }
 
     public IReadOnlyCollection<Guid> Referencing(Guid entityId) => _byReference.GetValueOrDefault(entityId) ?? [];
@@ -111,7 +113,8 @@ internal sealed class SnapshotIndex
 /// <param name="upToInclusive">null means the current table</param>
 /// <param name="index">
 /// has every snapshot in the table, so finding references doesn't read the whole table, which is too slow for the
-/// thousands of lookups a rebuild makes
+/// thousands of lookups a rebuild makes. Without one the view makes its own once it has done
+/// <see cref="LookupsBeforeIndexing"/> lookups: reactions look up references for every entity a sync changes
 /// </param>
 internal sealed class DbSnapshotView(ICrdtDbContext dbContext, Commit? upToInclusive, SnapshotIndex? index = null) : ISnapshotView
 {
@@ -138,17 +141,41 @@ internal sealed class DbSnapshotView(ICrdtDbContext dbContext, Commit? upToInclu
         return snapshot;
     }
 
-    public IAsyncEnumerable<ObjectSnapshot> WhereReferences(Guid entityId, bool includeDeleted) =>
-        Where(s => (includeDeleted || !s.EntityIsDeleted) && s.References.Contains(entityId),
-            index is null ? CandidateFilter.References(entityId) : CandidateFilter.EntityIds(index.Referencing(entityId)));
+    /// <summary>a lookup reads the whole table about as long as making the index takes for a few dozen of them</summary>
+    internal const int LookupsBeforeIndexing = 30;
+    private SnapshotIndex? _index = index;
+    private int _lookups;
 
-    public IAsyncEnumerable<ObjectSnapshot> WhereTypeName(string typeName, bool includeDeleted) =>
-        Where(s => (includeDeleted || !s.EntityIsDeleted) && s.TypeName == typeName,
-            index is null ? CandidateFilter.TypeName(typeName) : CandidateFilter.EntityIds(index.OfType(typeName)));
-
-    /// <param name="candidates">entities that include every match, which lets the database skip the rest cheaply</param>
-    private async IAsyncEnumerable<ObjectSnapshot> Where(Expression<Func<ObjectSnapshot, bool>> predicate, CandidateFilter candidates)
+    private async ValueTask<SnapshotIndex?> IndexIfWorthwhile()
     {
+        if (_index is not null || _complete || ++_lookups <= LookupsBeforeIndexing) return _index;
+        var newIndex = new SnapshotIndex();
+        var rows = dbContext.Snapshots.AsNoTracking().Select(s => new { s.EntityId, s.TypeName, s.References });
+        await foreach (var row in rows.AsAsyncEnumerable()) newIndex.Add(row.EntityId, row.TypeName, row.References);
+        return _index = newIndex;
+    }
+
+    public async IAsyncEnumerable<ObjectSnapshot> WhereReferences(Guid entityId, bool includeDeleted)
+    {
+        var candidates = (await IndexIfWorthwhile())?.Referencing(entityId);
+        await foreach (var snapshot in Where(s => (includeDeleted || !s.EntityIsDeleted) && s.References.Contains(entityId),
+                           candidates, CandidateFilter.References(entityId))) yield return snapshot;
+    }
+
+    public async IAsyncEnumerable<ObjectSnapshot> WhereTypeName(string typeName, bool includeDeleted)
+    {
+        var candidates = (await IndexIfWorthwhile())?.OfType(typeName);
+        await foreach (var snapshot in Where(s => (includeDeleted || !s.EntityIsDeleted) && s.TypeName == typeName,
+                           candidates, CandidateFilter.TypeName(typeName))) yield return snapshot;
+    }
+
+    /// <param name="indexed">entities that include every match, null without an index</param>
+    /// <param name="notIndexed">finds them without an index, which lets the database skip the rest cheaply</param>
+    private async IAsyncEnumerable<ObjectSnapshot> Where(Expression<Func<ObjectSnapshot, bool>> predicate,
+        IReadOnlyCollection<Guid>? indexed, CandidateFilter notIndexed)
+    {
+        if (indexed is { Count: 0 }) yield break;
+        var candidates = indexed is null ? notIndexed : CandidateFilter.EntityIds(indexed);
         if (_complete)
         {
             var matches = predicate.Compile();
@@ -163,7 +190,10 @@ internal sealed class DbSnapshotView(ICrdtDbContext dbContext, Commit? upToInclu
         await foreach (var snapshot in CurrentSnapshotsQuery(dbContext, upToInclusive, candidates).Where(predicate)
             .Include(s => s.Commit).AsAsyncEnumerable())
         {
-            yield return snapshot;
+            // It is the entity's newest snapshot, so a lookup of the entity needn't ask again: a reaction emits a
+            // change to each entity it finds here, and replay then looks every one of them up.
+            if (_cache.TryGetValue(snapshot.EntityId, out var cached) && cached is not null) yield return cached;
+            else yield return _cache[snapshot.EntityId] = snapshot;
         }
     }
 

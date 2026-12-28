@@ -65,6 +65,7 @@ internal class SnapshotReplay(IOptions<HarmonyConfig> config, ILogger<SnapshotWo
         var rewound = repo.ShouldNotifyProjectedChanges() ? await repo.CurrentSnapshots(rewoundIds) : [];
 
         ISnapshotView baseline;
+        Dictionary<Guid, ObjectSnapshot> rewoundRoots = [];
         // A database with no checkpoints replays all of history,
         // which is what we want, because it will trigger creating checkpoints
         if (checkpoint is null)
@@ -75,42 +76,63 @@ internal class SnapshotReplay(IOptions<HarmonyConfig> config, ILogger<SnapshotWo
         }
         else
         {
-            await repo.DeleteSnapshotsAfter(checkpoint.Commit);
+            rewoundRoots = await repo.DeleteSnapshotsAfter(checkpoint.Commit);
             //the current table is the state at the checkpoint, because the delete above just made it so
             baseline = repo.CurrentSnapshotView();
         }
 
         await PreloadTouched(baseline, commitsToApply);
         var replay = await SnapshotWorker.ComputeNewSnapshotsAndCheckpoints(baseline, commitsToApply, Config, logger, policy);
-        var restored = await RestoredSnapshots(baseline, rewoundIds, replay);
-        await repo.AddSnapshots(replay.Snapshots, replay.CheckpointFlags, restored, PreBatchSnapshots(replay, rewound));
+        var staleRows = await RowsTheReplayLeftStale(baseline, rewoundIds, rewoundRoots, replay);
+        await repo.AddSnapshots(replay.Snapshots, replay.CheckpointFlags, staleRows, PreBatchSnapshots(replay, rewound));
         await repo.RememberSkipped(replay.FirstSkipped);
     }
 
     /// <summary>
-    /// The baseline snapshot of each rewound entity the replay didn't produce again, e.g. because a late commit stopped the
-    /// cascade that had changed it. It's current again, but the entity's projected row still holds the rewound state.
-    /// An entity the baseline doesn't have either keeps its row: a live row can still point at it, and deleting it would
-    /// fail the foreign key check and with it every sync.
+    /// The projected rows of the rewound entities the replay didn't produce again, e.g. because a late commit stopped the
+    /// cascade or the dynamic change that had changed them. Such a row still holds the rewound state, so it is rewritten
+    /// from the entity's baseline snapshot, which is current again. An entity without one was created by a dynamic change
+    /// that no longer happens, so its row goes, and so does the row of an entity whose id is another type's now.
     /// </summary>
-    private static async Task<List<ObjectSnapshot>> RestoredSnapshots(
+    private static async Task<List<ProjectedWrite>> RowsTheReplayLeftStale(
         ISnapshotView baseline,
         List<Guid> rewoundIds,
+        Dictionary<Guid, ObjectSnapshot> rewoundRoots,
         SnapshotWorker.ReplayResult replay)
     {
-        var restoredIds = rewoundIds.Where(id => !replay.BaselineSnapshots.ContainsKey(id)).ToArray();
-        await baseline.PreloadAsync(restoredIds);
-        var restored = new List<ObjectSnapshot>(restoredIds.Length);
-        foreach (var entityId in restoredIds)
+        //ordered, so the batch an app is notified with is the same on every run
+        var staleIds = rewoundIds.Where(id => !replay.BaselineSnapshots.ContainsKey(id)).Order().ToArray();
+        await baseline.PreloadAsync(staleIds);
+        var rows = new List<ProjectedWrite>(staleIds.Length);
+        //a late commit can claim the id of an entity a dynamic change created, or that sorted before, for another type.
+        //The new row is in another table then
+        foreach (var replayed in replay.Snapshots.DistinctBy(s => s.EntityId).OrderBy(s => s.EntityId))
         {
-            if (await baseline.GetAsync(entityId) is { } snapshot) restored.Add(snapshot);
+            if (rewoundRoots.TryGetValue(replayed.EntityId, out var root) &&
+                root.Entity.DbObject.GetType() != replayed.Entity.DbObject.GetType())
+            {
+                rows.Add(new ProjectedWrite(root, IsDelete: true));
+            }
         }
-        return restored;
+
+        foreach (var entityId in staleIds)
+        {
+            if (await baseline.GetAsync(entityId) is { } snapshot)
+            {
+                rows.Add(new ProjectedWrite(snapshot, IsDelete: snapshot.EntityIsDeleted));
+            }
+            else
+            {
+                rows.Add(new ProjectedWrite(rewoundRoots[entityId], IsDelete: true));
+            }
+        }
+        return rows;
     }
 
     /// <summary>
     /// Each changed entity's snapshot from before this batch: the current one the rewind deleted if there was one,
-    /// otherwise the one in the checkpoint baseline.
+    /// otherwise the one in the checkpoint baseline. A rewound entity is included even when the replay gave it no
+    /// snapshot, because its projected row is still rewritten.
     /// </summary>
     private static Dictionary<Guid, ObjectSnapshot?> PreBatchSnapshots(
         SnapshotWorker.ReplayResult replay,

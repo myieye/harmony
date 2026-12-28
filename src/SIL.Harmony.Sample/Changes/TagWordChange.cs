@@ -26,8 +26,8 @@ public class TagWordChange : CreateChange<WordTag>, ISelfNamedType<TagWordChange
     public async override ValueTask<WordTag> NewEntity(Commit commit, IChangeContext context)
     {
         bool delete = await IsDuplicate(context)
-            || await context.IsObjectDeleted(WordId)
-            || await context.IsObjectDeleted(TagId);
+            || await context.GetCurrent<Word>(WordId) is not { DeletedAt: null }
+            || await context.GetCurrent<Tag>(TagId) is not { DeletedAt: null };
         return new WordTag()
         {
             Id = EntityId,
