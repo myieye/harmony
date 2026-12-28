@@ -142,7 +142,7 @@ internal class SnapshotWorker : ISnapshotView
     {
         var authoredChange = commitChange.Change;
         var changeContext = new ChangeContext(commit, commitChange.AuthoredModelVersion, this, _crdtConfig);
-        await ApplyAndStage(authoredChange, changeContext, isDynamic: false);
+        await ApplyAndStage(authoredChange, changeContext);
         var loggedTooDeep = false;
         while (changeContext.TryTakeEmitted(out var emitted))
         {
@@ -157,7 +157,8 @@ internal class SnapshotWorker : ISnapshotView
             }
 
             changeContext.ApplyingDepth = emitted.Depth;
-            await ApplyAndStage(emitted.Change, changeContext, isDynamic: true);
+            changeContext.IsDynamic = true;
+            await ApplyAndStage(emitted.Change, changeContext);
         }
     }
 
@@ -184,7 +185,7 @@ internal class SnapshotWorker : ISnapshotView
             change.GetType().Name, commit.Id, change.EntityId);
     }
 
-    private async ValueTask ApplyAndStage(IChange change, ChangeContext changeContext, bool isDynamic)
+    private async ValueTask ApplyAndStage(IChange change, ChangeContext changeContext)
     {
         var commit = changeContext.Commit;
         var prevSnapshot = await GetAsync(change.EntityId);
@@ -192,7 +193,7 @@ internal class SnapshotWorker : ISnapshotView
         {
             // A dynamic edit of an entity that never existed is skipped, so a change that emits to every id it finds,
             // some of them pointing at nothing, doesn't fail its commit.
-            if (isDynamic) return;
+            if (changeContext.IsDynamic) return;
             // An authored one throws below unless the app chose to skip it in commits that are already in history.
             if (_crdtConfig.MissingEntityHandling == MissingEntityHandling.Skip && !_replayPolicy.IsStrict(commit.Id))
             {
