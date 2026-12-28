@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using SIL.Harmony.Changes;
 using SIL.Harmony.Config;
 using SIL.Harmony.Sample.Changes;
 using SIL.Harmony.Sample.Models;
@@ -41,6 +42,12 @@ public class MissingEntityHandlingTests
         /// <summary>a move that sorts before the creating one and takes the note first, so replay no longer creates the word</summary>
         public Task LateMoveToB() => AddCommitsViaSync([CommitAt(_noteSet.DateTime.AddHours(1), new MoveNoteChange(A, B))]);
 
+        public Task LateMoveToBWith(IChange change) => AddCommitsViaSync(
+        [
+            CommitAt(_noteSet.DateTime.AddHours(1), new MoveNoteChange(A, B)),
+            BuildCommit(Guid.NewGuid(), NextDate(), [change]),
+        ]);
+
         public Task SyncEditOf(Guid id) => AddCommitsViaSync([BuildCommit(Guid.NewGuid(), NextDate(), [SetWordNote(id, "edited")])]);
     }
 
@@ -58,6 +65,22 @@ public class MissingEntityHandlingTests
         var sync = model.LateMoveToB;
 
         await sync.Should().ThrowAsync<NotSupportedException>();
+    }
+
+    /// <summary>
+    /// The failed sync saved nothing, so the next one gets the same commit again, with whatever else is new: this
+    /// client receives nothing any more, and neither does any other client of the project.
+    /// </summary>
+    [Fact]
+    public async Task ByDefaultEveryLaterSyncFailsTooAndBringsNothingIn()
+    {
+        await using var model = await new Model(null, new RecordingLoggerProvider()).WithAnEditOfAnEntityADynamicChangeCreated();
+        await ((Func<Task>)model.LateMoveToB).Should().ThrowAsync<NotSupportedException>();
+
+        var sync = () => model.LateMoveToBWith(new SetWordTextChange(model.B, "renamed by someone else"));
+
+        await sync.Should().ThrowAsync<NotSupportedException>();
+        (await model.DataModel.GetLatest<Word>(model.B))!.Text.Should().Be("b");
     }
 
     [Fact]

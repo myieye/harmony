@@ -107,6 +107,22 @@ public class CascadeDepthTests : DataModelTestBase
         await this.AssertMatchesRegeneration();
     }
 
+    /// <summary>
+    /// What the cap doesn't stop: a change that emits two that each emit two. Nothing here is deeper than the cap, and
+    /// the work doubles with every level, so with the default of 64 such a change would never finish.
+    /// </summary>
+    [Fact]
+    public async Task ACascadeWithinTheCapCanStillDoubleWithEveryLevel()
+    {
+        await WriteNextChange(new CascadeChange(_a, Fork(_b, MaxDepth)));
+
+        (await Note(_b)).Should().HaveLength((1 << MaxDepth) + (1 << MaxDepth) - 2, "2 + 4 + 8 + 16 + 32 changes, all applied");
+        await this.AssertMatchesRegeneration();
+
+        static Step[] Fork(Guid target, int levels) =>
+            levels == 0 ? [] : [Step.Append(target, ".", Fork(target, levels - 1)), Step.Append(target, ".", Fork(target, levels - 1))];
+    }
+
     [Fact]
     public async Task TheCapCountsDepthNotTheNumberOfChanges()
     {

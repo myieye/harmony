@@ -18,6 +18,10 @@ public class DynamicReplayTests
 {
     private const string Boom = "boom";
 
+    /// <summary>for a long run, set HARMONY_HISTORY_SEEDS and HARMONY_HISTORY_EDITS</summary>
+    private static readonly int Seeds = int.Parse(Environment.GetEnvironmentVariable("HARMONY_HISTORY_SEEDS") ?? "25");
+    private static readonly int Edits = int.Parse(Environment.GetEnvironmentVariable("HARMONY_HISTORY_EDITS") ?? "25");
+
     /// <summary>
     /// Reactions that set each other off: a definition's text ends up in its word's note, and a word's note in the note
     /// of every word that has it as its antonym.
@@ -61,7 +65,7 @@ public class DynamicReplayTests
     [Fact]
     public async Task ClientsAgreeWhateverOrderCommitsArriveIn()
     {
-        for (var seed = 1; seed <= 25; seed++)
+        for (var seed = 1; seed <= Seeds; seed++)
         {
             var random = new Random(seed);
             var (creates, edits) = RandomHistory(random);
@@ -180,7 +184,7 @@ public class DynamicReplayTests
             .. examples.Select(id => NewExampleChange.FromString(Pick(definitions), "example", id)),
         ];
         return ([.. creates.Select((change, i) => RandomCommit(start.AddSeconds(i), [change]))],
-            [.. Enumerable.Range(0, 25).Select(_ => RandomCommit(
+            [.. Enumerable.Range(0, Edits).Select(_ => RandomCommit(
                 //few distinct times, so ties are common
                 start.AddDays(1).AddSeconds(random.Next(8)),
                 [.. Enumerable.Range(0, random.Next(1, 4)).Select(_ => RandomEdit())]))]);
