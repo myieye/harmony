@@ -51,6 +51,18 @@ public class SnapshotWorkerTests : CommitTestBase
     }
 
     [Fact]
+    public async Task ChangesApplyByTheirIndexWhateverOrderACommitListsThemIn()
+    {
+        var wordId = Guid.NewGuid();
+        var commit = NextCommit(new NewWordChange(wordId, "hello"), SetWord(wordId, "hi"), SetWord(wordId, "goodbye"));
+        commit.ChangeEntities.Reverse(1, 2);
+
+        var (snapshots, _) = await SnapshotWorker.ComputeNewSnapshotsAndCheckpoints(EmptySnapshotView.Instance, [commit], SampleConfig, NullLogger.Instance);
+
+        WordFrom(snapshots.Should().ContainSingle().Subject).Text.Should().Be("goodbye");
+    }
+
+    [Fact]
     public async Task AnEditOnTopOfTheBaselineIsNotRoot()
     {
         var word = new Word { Id = Guid.NewGuid(), Text = "hello" };
@@ -280,19 +292,72 @@ public class SnapshotWorkerTests : CommitTestBase
         snapshots.Should().BeEmpty("an entity this client can't create stays absent until it understands the change");
     }
 
-    [Fact]
-    public async Task WhereReturnsTheReplayedSnapshotOnceAndExcludesWhatThePredicateRejects()
+    /// <summary>declares no <see cref="IChange.EntityType"/>, so only the entity it makes shows its type</summary>
+    private sealed class UntypedChange(IObjectBase entity) : IChange
     {
-        var edited = new Word { Id = Guid.NewGuid(), Text = "old" };
-        var untouched = new Word { Id = Guid.NewGuid(), Text = "same" };
+        public Guid EntityId { get; set; } = entity.Id;
+        public Type? EntityType => null;
+        public ValueTask ApplyChange(IObjectBase entity, IChangeContext context) => throw new NotSupportedException();
+        public ValueTask<IObjectBase> NewEntity(Commit commit, IChangeContext context) => ValueTask.FromResult(entity);
+        public bool SupportsApplyChange() => false;
+        public bool SupportsNewEntity() => true;
+    }
+
+    [Fact]
+    public async Task AChangeThatDeclaresNoTypeCantTurnAnEntityIntoAnotherType()
+    {
+        var word = new Word { Id = Guid.NewGuid(), Text = "hello", DeletedAt = DateTimeOffset.UtcNow };
+        var commit = NextCommit(new UntypedChange(new Tag { Id = word.Id, Text = "tag" }));
+
+        var synced = await SnapshotWorker.ComputeNewSnapshotsAndCheckpoints(Baseline(word), [commit], SampleConfig, NullLogger.Instance);
+        var author = () => SnapshotWorker.ComputeNewSnapshotsAndCheckpoints(Baseline(word), [commit], SampleConfig, NullLogger.Instance, ReplayPolicy.StrictFor([commit]));
+
+        synced.Snapshots.Should().BeEmpty("it's in everybody's history, so everybody has to skip it");
+        (await author.Should().ThrowAsync<CommitValidationException>()).WithMessage($"*is a {nameof(Word)}*produced a {nameof(Tag)}*");
+    }
+
+    [Fact]
+    public async Task AChangeOfABaseTypeApplies()
+    {
+        var word = new Word { Id = Guid.NewGuid(), Text = "hello" };
+        var delete = NextCommit(new DeleteChange<object>(word.Id));
+
+        var (snapshots, _) = await SnapshotWorker.ComputeNewSnapshotsAndCheckpoints(Baseline(word), [delete], SampleConfig, NullLogger.Instance);
+
+        snapshots.Should().ContainSingle().Which.EntityIsDeleted.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task WhereReferencesReturnsTheReplayedSnapshotOnceAndExcludesOtherReferences()
+    {
+        var antonymId = Guid.NewGuid();
+        var edited = new Word { Id = Guid.NewGuid(), Text = "old", AntonymId = antonymId };
+        var untouched = new Word { Id = Guid.NewGuid(), Text = "same", AntonymId = Guid.NewGuid() };
         var baseline = Baseline(edited, untouched);
         var edit = NextCommit(SetWord(edited.Id, "new"));
 
         var view = await SnapshotWorker.ReplayCommits(baseline, [edit], SampleConfig, NullLogger.Instance);
 
-        var matches = await view.Where(s => s.EntityId == edited.Id).ToArrayAsync(TestContext.Current.CancellationToken);
-        var match = matches.Should().ContainSingle("the baseline copy of the edited word is shadowed and the untouched word is excluded by the predicate").Subject;
+        var matches = await view.WhereReferences(antonymId, includeDeleted: false).ToArrayAsync(TestContext.Current.CancellationToken);
+        var match = matches.Should().ContainSingle("the baseline copy of the edited word is shadowed and the untouched word references another word").Subject;
         WordFrom(match).Text.Should().Be("new");
+    }
+
+    [Fact]
+    public async Task WhereReferencesLeavesOutAnEntityThatReferencedTheIdEarlierInTheReplay()
+    {
+        var oldAntonym = new Word { Id = Guid.NewGuid(), Text = "old" };
+        var newAntonym = new Word { Id = Guid.NewGuid(), Text = "new" };
+        var wordId = Guid.NewGuid();
+        var create = NextCommit(new NewWordChange(wordId, "word", antonymId: oldAntonym.Id));
+        var move = NextCommit(new SetAntonymReferenceChange(wordId, newAntonym.Id));
+
+        var view = await SnapshotWorker.ReplayCommits(Baseline(oldAntonym, newAntonym), [create, move], SampleConfig, NullLogger.Instance);
+
+        (await view.WhereReferences(oldAntonym.Id, includeDeleted: true).ToArrayAsync(TestContext.Current.CancellationToken))
+            .Should().BeEmpty("the word's newest snapshot references the other word");
+        (await view.WhereReferences(newAntonym.Id, includeDeleted: false).ToArrayAsync(TestContext.Current.CancellationToken))
+            .Should().ContainSingle().Which.EntityId.Should().Be(wordId);
     }
 
     [Fact]

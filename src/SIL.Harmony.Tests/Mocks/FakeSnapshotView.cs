@@ -1,4 +1,3 @@
-using System.Linq.Expressions;
 using SIL.Harmony.Db;
 
 namespace SIL.Harmony.Tests.Mocks;
@@ -10,8 +9,14 @@ internal sealed class FakeSnapshotView(params ObjectSnapshot[] snapshots) : ISna
 
     public ValueTask<ObjectSnapshot?> GetAsync(Guid entityId) => ValueTask.FromResult(_snapshots.GetValueOrDefault(entityId));
 
-    public IAsyncEnumerable<ObjectSnapshot> Where(Expression<Func<ObjectSnapshot, bool>> predicate, CandidateFilter? candidates = null) =>
-        _snapshots.Values.Where(predicate.Compile()).ToAsyncEnumerable();
+    public IAsyncEnumerable<ObjectSnapshot> WhereReferences(Guid entityId, bool includeDeleted) =>
+        Where(s => (includeDeleted || !s.EntityIsDeleted) && s.References.Contains(entityId));
+
+    public IAsyncEnumerable<ObjectSnapshot> WhereTypeName(string typeName, bool includeDeleted) =>
+        Where(s => (includeDeleted || !s.EntityIsDeleted) && s.TypeName == typeName);
+
+    private IAsyncEnumerable<ObjectSnapshot> Where(Func<ObjectSnapshot, bool> predicate) =>
+        _snapshots.Values.Where(predicate).ToAsyncEnumerable();
 
     public IAsyncEnumerable<ObjectSnapshot> All() => _snapshots.Values.ToAsyncEnumerable();
 

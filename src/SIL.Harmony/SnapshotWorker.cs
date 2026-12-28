@@ -1,4 +1,3 @@
-using System.Linq.Expressions;
 using Microsoft.Extensions.Logging;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Config;
@@ -21,6 +20,8 @@ internal class SnapshotWorker : ISnapshotView
     private readonly ILogger _logger;
     /// <summary>each entity's newest snapshot so far in this replay</summary>
     private readonly Dictionary<Guid, ObjectSnapshot> _latestSnapshots = [];
+    /// <summary>has every snapshot of <see cref="_latestSnapshots"/></summary>
+    private readonly SnapshotIndex _index = new();
     /// <summary>superseded snapshots the policy says must still be persisted</summary>
     private readonly List<ObjectSnapshot> _keptSupersededSnapshots = [];
     /// <summary>
@@ -35,6 +36,8 @@ internal class SnapshotWorker : ISnapshotView
     private readonly Dictionary<Guid, ObjectSnapshot?> _stagedBaselines = [];
     /// <summary>each replayed entity's snapshot in the baseline, null when the baseline didn't have it</summary>
     private readonly Dictionary<Guid, ObjectSnapshot?> _baselineSnapshots = [];
+    private readonly HashSet<string> _skippedTypes = [];
+    private SkippedChange? _firstSkipped;
 
     /// <param name="baseline">the snapshots the commits are applied on top of</param>
     /// <param name="policy">which commits throw <see cref="CommitValidationException"/> when a change targets an
@@ -61,6 +64,14 @@ internal class SnapshotWorker : ISnapshotView
         return worker;
     }
 
+    /// <summary>The first of the commits' changes that this version skips, found by replaying them without persisting anything.</summary>
+    internal static async Task<SkippedChange?> FindSkippedChange(ISnapshotView baseline, SortedSet<Commit> commits, HarmonyConfig crdtConfig, ILogger logger)
+    {
+        var worker = new SnapshotWorker(baseline, commits, crdtConfig, logger, ReplayPolicy.Lenient);
+        await worker.ApplyCommitChanges();
+        return worker._firstSkipped;
+    }
+
     /// <summary>
     /// The snapshots to persist, and which of the batch commits a later replay can resume from.
     /// Persisting both is the caller's job.
@@ -72,15 +83,17 @@ internal class SnapshotWorker : ISnapshotView
         var worker = new SnapshotWorker(baseline, commits, crdtConfig, logger, policy);
         await worker.ApplyCommitChanges();
         IReadOnlyList<ObjectSnapshot> snapshots = [.. worker._keptSupersededSnapshots, .. worker._latestSnapshots.Values];
-        return new ReplayResult(snapshots, worker._checkpointPolicy.CheckpointFlags(), worker._baselineSnapshots);
+        return new ReplayResult(snapshots, worker._checkpointPolicy.CheckpointFlags(), worker._baselineSnapshots, worker._firstSkipped);
     }
 
     /// <param name="BaselineSnapshots">for every entity in <paramref name="Snapshots"/>, its snapshot in the baseline;
     /// null when the baseline didn't have it</param>
+    /// <param name="FirstSkipped">the first change that this version left out</param>
     internal sealed record ReplayResult(
         IReadOnlyList<ObjectSnapshot> Snapshots,
         CheckpointFlag[] CheckpointFlags,
-        IReadOnlyDictionary<Guid, ObjectSnapshot?> BaselineSnapshots)
+        IReadOnlyDictionary<Guid, ObjectSnapshot?> BaselineSnapshots,
+        SkippedChange? FirstSkipped = null)
     {
         public void Deconstruct(out IReadOnlyList<ObjectSnapshot> snapshots, out CheckpointFlag[] checkpointFlags)
         {
@@ -95,13 +108,21 @@ internal class SnapshotWorker : ISnapshotView
         {
             foreach (var commitChange in commit.ChangeEntities.OrderBy(c => c.Index))
             {
+                UnreadableChangeException.ThrowIfNotFromNewerVersion(commitChange, _crdtConfig.CurrentModelVersion);
+                if (commitChange.Change is OpaqueChange { ReadError: { } readError })
+                {
+                    LogSkippedFutureChange(commitChange, commit, "read", readError);
+                    continue;
+                }
+                if (commitChange.Change is OpaqueChange) _firstSkipped ??= Skipped(commitChange, commit, null);
+
                 try
                 {
                     await ApplyCascade(commitChange.Change, commit);
                 }
                 catch (Exception e) when (commitChange.AuthoredModelVersion > _crdtConfig.CurrentModelVersion)
                 {
-                    LogSkippedFutureChange(commitChange, commit, e);
+                    LogSkippedFutureChange(commitChange, commit, "apply", e);
                     DropStaged();
                     continue;
                 }
@@ -276,17 +297,22 @@ internal class SnapshotWorker : ISnapshotView
         return null;
     }
 
+    private SkippedChange Skipped(ChangeEntity<IChange> commitChange, Commit commit, Exception? reason) =>
+        new(_crdtConfig.ChangeTypeName(commitChange.Change), commit.Id, commitChange.Index, commitChange.AuthoredModelVersion, reason);
+
     /// <summary>
-    /// A newer app authored the change, so this app's code may not be able to apply it, e.g. a patch of a property
-    /// this model doesn't have. Skipped like an <see cref="OpaqueChange"/>: listing the type in the model version
-    /// that changed it replays the change after an upgrade, and a throw then is a bug and isn't caught.
+    /// A newer app authored the change, so this app's code may not be able to read or apply it, e.g. a patch of a property
+    /// this model doesn't have. Skipped like an <see cref="OpaqueChange"/>: the next model version
+    /// replays the change, see <see cref="CrdtRepository.RememberSkipped"/>, and a throw then is a bug and isn't caught.
+    /// There can be thousands, so only the first of each type is a warning.
     /// </summary>
-    private void LogSkippedFutureChange(ChangeEntity<IChange> commitChange, Commit commit, Exception exception)
+    private void LogSkippedFutureChange(ChangeEntity<IChange> commitChange, Commit commit, string failedTo, Exception exception)
     {
+        _firstSkipped ??= Skipped(commitChange, commit, exception);
         var changeType = _crdtConfig.ChangeTypeName(commitChange.Change);
-        _logger.LogWarning(exception,
-            "Skipped change {ChangeType} at index {Index} of commit {CommitId}: authored with model version {AuthoredModelVersion}, this app is on {CurrentModelVersion} and failed to apply it",
-            changeType, commitChange.Index, commit.Id, commitChange.AuthoredModelVersion, _crdtConfig.CurrentModelVersion);
+        _logger.Log(_skippedTypes.Add(changeType) ? LogLevel.Warning : LogLevel.Debug, exception,
+            "Skipped change {ChangeType} at index {Index} of commit {CommitId}: authored with model version {AuthoredModelVersion}, this app is on {CurrentModelVersion} and failed to {FailedTo} it",
+            changeType, commitChange.Index, commit.Id, commitChange.AuthoredModelVersion, _crdtConfig.CurrentModelVersion, failedTo);
     }
 
     /// <summary>
@@ -345,6 +371,7 @@ internal class SnapshotWorker : ISnapshotView
         }
 
         _staged[newSnapshot.EntityId] = newSnapshot;
+        _index.Add(newSnapshot);
     }
 
     /// <summary>The cascade finished, so its snapshots become each entity's newest.</summary>
@@ -368,7 +395,10 @@ internal class SnapshotWorker : ISnapshotView
         DropStaged();
     }
 
-    /// <summary>Forgets the cascade being applied, as if none of its changes had run.</summary>
+    /// <summary>
+    /// Forgets the cascade being applied, as if none of its changes had run. Its entities stay in <see cref="_index"/>,
+    /// which may list more than match.
+    /// </summary>
     private void DropStaged()
     {
         _staged.Clear();
@@ -390,25 +420,27 @@ internal class SnapshotWorker : ISnapshotView
         return await _baseline.GetAsync(entityId);
     }
 
-    public async IAsyncEnumerable<ObjectSnapshot> Where(Expression<Func<ObjectSnapshot, bool>> predicateExpression,
-        CandidateFilter? candidates = null)
-    {
-        var predicate = predicateExpression.Compile();
+    public IAsyncEnumerable<ObjectSnapshot> WhereReferences(Guid entityId, bool includeDeleted) =>
+        Merge(_index.Referencing(entityId), s => (includeDeleted || !s.EntityIsDeleted) && s.References.Contains(entityId),
+            _baseline.WhereReferences(entityId, includeDeleted));
 
+    public IAsyncEnumerable<ObjectSnapshot> WhereTypeName(string typeName, bool includeDeleted) =>
+        Merge(_index.OfType(typeName), s => (includeDeleted || !s.EntityIsDeleted) && s.TypeName == typeName,
+            _baseline.WhereTypeName(typeName, includeDeleted));
+
+    private async IAsyncEnumerable<ObjectSnapshot> Merge(IReadOnlyCollection<Guid> candidates, Func<ObjectSnapshot, bool> matches,
+        IAsyncEnumerable<ObjectSnapshot> fromBaseline)
+    {
         // newest first: the cascade in progress, then this run's snapshots, then the baseline,
         // so we don't return an out of date copy of an entity we've already updated
-        foreach (var snapshot in _staged.Values.Where(predicate))
+        foreach (var entityId in candidates)
         {
-            yield return snapshot;
+            // neither has it when only a dropped cascade touched the entity
+            var snapshot = _staged.GetValueOrDefault(entityId) ?? _latestSnapshots.GetValueOrDefault(entityId);
+            if (snapshot is not null && matches(snapshot)) yield return snapshot;
         }
 
-        foreach (var snapshot in _latestSnapshots.Values.Where(predicate))
-        {
-            if (_staged.ContainsKey(snapshot.EntityId)) continue;
-            yield return snapshot;
-        }
-
-        await foreach (var snapshot in _baseline.Where(predicateExpression, candidates))
+        await foreach (var snapshot in fromBaseline)
         {
             if (IsReplayed(snapshot.EntityId)) continue;
             yield return snapshot;

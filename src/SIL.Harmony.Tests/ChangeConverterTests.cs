@@ -53,6 +53,18 @@ public class ChangeConverterTests
     }
 
     [Fact]
+    public void Property_in_both_cases_reads_the_last_one()
+    {
+        //a reader that minded the case kept the value it got as an unknown property, behind the one it knew
+        var json = """
+            {"$type":"SetWordTextChange","Text":null,"EntityId":"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee","text":"hello"}
+            """;
+
+        JsonSerializer.Deserialize<IChange>(json, SampleOptions())
+            .Should().BeOfType<SetWordTextChange>().Which.Text.Should().Be("hello");
+    }
+
+    [Fact]
     public void Unknown_type_deserializes_to_OpaqueChange()
     {
         var options = SampleOptions();
@@ -81,6 +93,32 @@ public class ChangeConverterTests
         var act = () => JsonSerializer.Deserialize<IChange>(json, options);
 
         act.Should().Throw<JsonException>().WithMessage("*SetWordPriorityChange*");
+    }
+
+    [Fact]
+    public void Unreadable_known_type_deserializes_to_OpaqueChange()
+    {
+        var options = SampleOptions();
+        var json = """{"$type":"SetWordNoteChange","EntityId":"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee","Note":7}""";
+
+        var change = JsonSerializer.Deserialize<IChange>(json, options);
+
+        var opaque = change.Should().BeOfType<OpaqueChange>().Subject;
+        opaque.TypeName.Should().Be(nameof(SetWordNoteChange));
+        opaque.EntityId.Should().Be(Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"));
+        opaque.ReadError.Should().NotBeNull();
+        JsonSerializer.Serialize(change, options).Should().Be(json);
+    }
+
+    [Fact]
+    public void Unreadable_known_type_throws_when_fallback_disabled()
+    {
+        var options = SampleOptions(UnknownChangeHandling.Throw);
+        var json = """{"$type":"SetWordNoteChange","EntityId":"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee","Note":7}""";
+
+        var act = () => JsonSerializer.Deserialize<IChange>(json, options);
+
+        act.Should().Throw<JsonException>();
     }
 
     [Fact]
