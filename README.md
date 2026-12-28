@@ -259,6 +259,7 @@ A reaction keeps a derived value current, but it can't give it a first value: no
 - A reaction runs on every change to an entity of its type, in every replay, so check cheaply whether it applies before it queries. `GetObjectsReferencing` and `GetObjectsOfType` each cost a query over the snapshots: a reaction that calls one on every edit adds that query to every change in a sync.
 - A chain of dynamic changes may be at most `HarmonyConfig.MaxCascadeDepth` long (64 by default). Authoring a commit that goes deeper throws; a commit already in history is replayed with the changes past the cap dropped, and an error is logged. The delete cascade doesn't count towards the cap: a delete travels as deep as the tree it deletes. Changing the cap needs a model version.
 - If anything in the cascade of an authored change throws, the authored change fails with it. For a change from a newer model version that means it is skipped together with everything it caused.
+- `context.AuthoredModelVersion()` is the model version of the app that authored the change that started the cascade. A reaction can use it to answer something its author couldn't know about, such as a delete by an app that doesn't have one of the change types.
 - Everything a dynamic change or a reaction does must depend only on the change and on what the context returns. A clock, a random value or state outside the context gives each client a different result. That includes the id of an entity a dynamic change creates: derive it from ids the change has, never `Guid.NewGuid()`.
 
 #### Deletes
@@ -281,7 +282,7 @@ config.Reactions.On<Word>("antonym-text", order: 10, UpdateAntonymText);
 Clients on an older app version don't have the new emit or reaction, so until they upgrade their snapshots differ from those of newer clients. The model version brings them in line when they upgrade. Nothing tells them so: the authored change is one they know, so it doesn't count as skipped (`FindSkippedChange`). If such an app writes its data to another system, update it before the apps that emit.
 
 #### Testing a change that emits
-The context Harmony passes to a change implements `IEmittingChangeContext`. To test a change against your own `IChangeContext`, implement that interface on it and record what `Emit` receives.
+The context Harmony passes to a change implements `IEmittingChangeContext`. To test a change against your own `IChangeContext`, implement that interface on it, record what `Emit` receives and say which model version authored the change.
 
 > [!NOTE]
 > Dynamic changes need no EF migration: the reaction names are stored in the existing `LocalState` table.

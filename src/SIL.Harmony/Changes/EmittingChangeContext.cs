@@ -9,6 +9,9 @@ public interface IEmittingChangeContext : IChangeContext
 {
     /// <inheritdoc cref="EmittingChangeContextExtensions.Emit"/>
     void Emit(IChange change);
+
+    /// <inheritdoc cref="EmittingChangeContextExtensions.AuthoredModelVersion"/>
+    int AuthoredModelVersion { get; }
 }
 
 public static class EmittingChangeContextExtensions
@@ -51,5 +54,20 @@ public static class EmittingChangeContextExtensions
         }
 
         emittingContext.Emit(change);
+    }
+
+    /// <summary>
+    /// The model version of the app that authored the change applying now. For a dynamic change and a reaction, that of the
+    /// authored change that started the cascade. It is stored and synced with the change, so every client gets the same.
+    /// Use it to tell what its author can't have known, e.g. that a kind of change exists.
+    /// </summary>
+    /// <remarks>Commits from before model versions have 0, like those of the first version.</remarks>
+    /// <exception cref="NotSupportedException">the context is a test double that doesn't implement <see cref="IEmittingChangeContext"/></exception>
+    public static int AuthoredModelVersion(this IChangeContext context)
+    {
+        return context is IEmittingChangeContext emittingContext
+            ? emittingContext.AuthoredModelVersion
+            : throw new NotSupportedException(
+                $"{context.GetType().Name} doesn't know the author's model version. Implement {nameof(IEmittingChangeContext)} on it.");
     }
 }
