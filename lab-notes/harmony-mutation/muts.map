@@ -1,0 +1,1592 @@
+{
+"1001": [
+"SnapshotWorker.cs",
+"commit.ChangeEntities.OrderBy(c => c.Index)",
+"commit.ChangeEntities.OrderBy(c => § ? 0 : § ? -c.Index : c.Index)",
+0
+],
+"1002": [
+"SnapshotWorker.cs",
+"commit.ChangeEntities.OrderBy(c => c.Index)",
+"commit.ChangeEntities.OrderBy(c => § ? 0 : § ? -c.Index : c.Index)",
+0
+],
+"1003": [
+"SnapshotWorker.cs",
+"                UnreadableChangeException.ThrowIfNotFromNewerVersion(commitChange",
+"                if (!§) UnreadableChangeException.ThrowIfNotFromNewerVersion(commitChange",
+0
+],
+"1004": [
+"SnapshotWorker.cs",
+"LogSkippedFutureChange(commitChange, commit, \"read\", readError);",
+"if (!§) LogSkippedFutureChange(commitChange, commit, \"read\", readError);",
+0
+],
+"1005": [
+"SnapshotWorker.cs",
+"if (commitChange.Change is OpaqueChange) _firstSkipped ??= Skipped(commitChange, commit, null);",
+"if (commitChange.Change is OpaqueChange && !§) _firstSkipped = (§ ? null : _firstSkipped) ?? Skipped(commitChange, commit, null);",
+0
+],
+"1006": [
+"SnapshotWorker.cs",
+"if (commitChange.Change is OpaqueChange) _firstSkipped ??= Skipped(commitChange, commit, null);",
+"if (commitChange.Change is OpaqueChange && !§) _firstSkipped = (§ ? null : _firstSkipped) ?? Skipped(commitChange, commit, null);",
+0
+],
+"1007": [
+"SnapshotWorker.cs",
+"if (prevSnapshot is not null && !DeclaredTypeMatches",
+"if (prevSnapshot is not null && !§ && !DeclaredTypeMatches",
+0
+],
+"1008": [
+"SnapshotWorker.cs",
+"if (_replayPolicy.IsStrict(commit.Id)) ThrowEntityTypeMismatch(commitChange.Change, prevSnapshot, commit);",
+"if ((§ || _replayPolicy.IsStrict(commit.Id)) && !§) ThrowEntityTypeMismatch(commitChange.Change, prevSnapshot, commit);",
+0
+],
+"1009": [
+"SnapshotWorker.cs",
+"if (_replayPolicy.IsStrict(commit.Id)) ThrowEntityTypeMismatch(commitChange.Change, prevSnapshot, commit);",
+"if ((§ || _replayPolicy.IsStrict(commit.Id)) && !§) ThrowEntityTypeMismatch(commitChange.Change, prevSnapshot, commit);",
+0
+],
+"1010": [
+"SnapshotWorker.cs",
+"when (commitChange.AuthoredModelVersion > _crdtConfig.CurrentModelVersion)",
+"when ((commitChange.AuthoredModelVersion > _crdtConfig.CurrentModelVersion || § || (§ && commitChange.AuthoredModelVersion == _crdtConfig.CurrentModelVersion)) && !§)",
+0
+],
+"1011": [
+"SnapshotWorker.cs",
+"when (commitChange.AuthoredModelVersion > _crdtConfig.CurrentModelVersion)",
+"when ((commitChange.AuthoredModelVersion > _crdtConfig.CurrentModelVersion || § || (§ && commitChange.AuthoredModelVersion == _crdtConfig.CurrentModelVersion)) && !§)",
+0
+],
+"1012": [
+"SnapshotWorker.cs",
+"when (commitChange.AuthoredModelVersion > _crdtConfig.CurrentModelVersion)",
+"when ((commitChange.AuthoredModelVersion > _crdtConfig.CurrentModelVersion || § || (§ && commitChange.AuthoredModelVersion == _crdtConfig.CurrentModelVersion)) && !§)",
+0
+],
+"1013": [
+"SnapshotWorker.cs",
+"if (entity is null) continue;\n                if (prevSnapshot is not null && !Produced",
+"if (entity is null) continue;\n                if (prevSnapshot is not null && !§ && !Produced",
+0
+],
+"1014": [
+"SnapshotWorker.cs",
+"if (_replayPolicy.IsStrict(commit.Id)) ThrowEntityTypeMismatch(commitChange.Change, prevSnapshot, entity, commit);",
+"if ((§ || _replayPolicy.IsStrict(commit.Id)) && !§) ThrowEntityTypeMismatch(commitChange.Change, prevSnapshot, entity, commit);",
+0
+],
+"1015": [
+"SnapshotWorker.cs",
+"if (_replayPolicy.IsStrict(commit.Id)) ThrowEntityTypeMismatch(commitChange.Change, prevSnapshot, entity, commit);",
+"if ((§ || _replayPolicy.IsStrict(commit.Id)) && !§) ThrowEntityTypeMismatch(commitChange.Change, prevSnapshot, entity, commit);",
+0
+],
+"1016": [
+"SnapshotWorker.cs",
+"if (prevSnapshot is { EntityIsDeleted: false } && entity.DeletedAt.HasValue)",
+"if ((§ || prevSnapshot is { EntityIsDeleted: false }) && !§ && entity.DeletedAt.HasValue)",
+0
+],
+"1017": [
+"SnapshotWorker.cs",
+"if (prevSnapshot is { EntityIsDeleted: false } && entity.DeletedAt.HasValue)",
+"if ((§ || prevSnapshot is { EntityIsDeleted: false }) && !§ && entity.DeletedAt.HasValue)",
+0
+],
+"1018": [
+"SnapshotWorker.cs",
+"if (prevSnapshot.EntityIsDeleted && change.SupportsNewEntity())",
+"if ((§ || prevSnapshot.EntityIsDeleted) && !§ && change.SupportsNewEntity())",
+0
+],
+"1019": [
+"SnapshotWorker.cs",
+"if (prevSnapshot.EntityIsDeleted && change.SupportsNewEntity())",
+"if ((§ || prevSnapshot.EntityIsDeleted) && !§ && change.SupportsNewEntity())",
+0
+],
+"1020": [
+"SnapshotWorker.cs",
+"            var entity = prevSnapshot.Entity.Copy();",
+"            var entity = § ? prevSnapshot.Entity : prevSnapshot.Entity.Copy();",
+0
+],
+"1021": [
+"SnapshotWorker.cs",
+"var toRemoveRefFrom = await WhereReferences(deletedEntityId, includeDeleted: true)\n            .Select(s => s.EntityId)\n            .ToArrayAsync();",
+"var listed = await WhereReferences(deletedEntityId, includeDeleted: !§).ToArrayAsync();\n        var toRemoveRefFrom = listed.Select(s => s.EntityId).ToArray();",
+0
+],
+"1022": [
+"SnapshotWorker.cs",
+"Array.Sort(toRemoveRefFrom);",
+"if (!§) Array.Sort(toRemoveRefFrom);",
+0
+],
+"1023": [
+"SnapshotWorker.cs",
+"var snapshot = await GetAsync(entityId);\n            if (snapshot is null || !snapshot.References.Contains(deletedEntityId)) continue;",
+"var snapshot = § ? listed.First(s => s.EntityId == entityId) : await GetAsync(entityId);\n            if (snapshot is null || (!§ && !snapshot.References.Contains(deletedEntityId))) continue;",
+0
+],
+"1024": [
+"SnapshotWorker.cs",
+"var snapshot = await GetAsync(entityId);\n            if (snapshot is null || !snapshot.References.Contains(deletedEntityId)) continue;",
+"var snapshot = § ? listed.First(s => s.EntityId == entityId) : await GetAsync(entityId);\n            if (snapshot is null || (!§ && !snapshot.References.Contains(deletedEntityId))) continue;",
+0
+],
+"1025": [
+"SnapshotWorker.cs",
+"var updatedEntry = snapshot.Entity.Copy();",
+"var updatedEntry = § ? snapshot.Entity : snapshot.Entity.Copy();",
+0
+],
+"1026": [
+"SnapshotWorker.cs",
+"var deletedByRemoveRef = !wasDeleted && updatedEntry",
+"var deletedByRemoveRef = (§ || !wasDeleted) && !§ && updatedEntry",
+0
+],
+"1027": [
+"SnapshotWorker.cs",
+"var deletedByRemoveRef = !wasDeleted && updatedEntry",
+"var deletedByRemoveRef = (§ || !wasDeleted) && !§ && updatedEntry",
+0
+],
+"1028": [
+"SnapshotWorker.cs",
+"var isRoot = prevSnapshot is null || (prevSnapshot.IsRoot && prevSnapshot.CommitId == context.Commit.Id);",
+"var isRoot = prevSnapshot is null || ((§ || prevSnapshot.IsRoot) && !§ && (§ || prevSnapshot.CommitId == context.Commit.Id));",
+0
+],
+"1029": [
+"SnapshotWorker.cs",
+"var isRoot = prevSnapshot is null || (prevSnapshot.IsRoot && prevSnapshot.CommitId == context.Commit.Id);",
+"var isRoot = prevSnapshot is null || ((§ || prevSnapshot.IsRoot) && !§ && (§ || prevSnapshot.CommitId == context.Commit.Id));",
+0
+],
+"1030": [
+"SnapshotWorker.cs",
+"var isRoot = prevSnapshot is null || (prevSnapshot.IsRoot && prevSnapshot.CommitId == context.Commit.Id);",
+"var isRoot = prevSnapshot is null || ((§ || prevSnapshot.IsRoot) && !§ && (§ || prevSnapshot.CommitId == context.Commit.Id));",
+0
+],
+"1031": [
+"SnapshotWorker.cs",
+"_baselineSnapshots.TryAdd(newSnapshot.EntityId, prevSnapshot);",
+"if (§) _baselineSnapshots[newSnapshot.EntityId] = prevSnapshot; else if (!§) _baselineSnapshots.TryAdd(newSnapshot.EntityId, prevSnapshot);",
+0
+],
+"1032": [
+"SnapshotWorker.cs",
+"_baselineSnapshots.TryAdd(newSnapshot.EntityId, prevSnapshot);",
+"if (§) _baselineSnapshots[newSnapshot.EntityId] = prevSnapshot; else if (!§) _baselineSnapshots.TryAdd(newSnapshot.EntityId, prevSnapshot);",
+0
+],
+"1033": [
+"SnapshotWorker.cs",
+"out var superseded) && _checkpointPolicy.Supersede(superseded, by: newSnapshot))",
+"out var superseded) && (_checkpointPolicy.Supersede(superseded, by: newSnapshot) || (§ && superseded.CommitId != newSnapshot.CommitId)) && !§)",
+0
+],
+"1034": [
+"SnapshotWorker.cs",
+"out var superseded) && _checkpointPolicy.Supersede(superseded, by: newSnapshot))",
+"out var superseded) && (_checkpointPolicy.Supersede(superseded, by: newSnapshot) || (§ && superseded.CommitId != newSnapshot.CommitId)) && !§)",
+0
+],
+"1035": [
+"SnapshotWorker.cs",
+"        _index.Add(newSnapshot);",
+"        if (!§) _index.Add(newSnapshot);",
+0
+],
+"1036": [
+"SnapshotWorker.cs",
+"if (_latestSnapshots.TryGetValue(entityId, out var latest))",
+"if (_latestSnapshots.TryGetValue(entityId, out var latest) && !§)",
+0
+],
+"1037": [
+"SnapshotWorker.cs",
+"Merge(_index.Referencing(entityId), s => (includeDeleted || !s.EntityIsDeleted) && s.References.Contains(entityId),",
+"Merge(_index.Referencing(entityId), s => (includeDeleted || !s.EntityIsDeleted || §) && (§ || s.References.Contains(entityId)),",
+0
+],
+"1038": [
+"SnapshotWorker.cs",
+"Merge(_index.Referencing(entityId), s => (includeDeleted || !s.EntityIsDeleted) && s.References.Contains(entityId),",
+"Merge(_index.Referencing(entityId), s => (includeDeleted || !s.EntityIsDeleted || §) && (§ || s.References.Contains(entityId)),",
+0
+],
+"1039": [
+"SnapshotWorker.cs",
+"Merge(_index.OfType(typeName), s => (includeDeleted || !s.EntityIsDeleted) && s.TypeName == typeName,",
+"Merge(_index.OfType(typeName), s => (includeDeleted || !s.EntityIsDeleted || §) && s.TypeName == typeName,",
+0
+],
+"1040": [
+"SnapshotWorker.cs",
+"        await foreach (var snapshot in fromBaseline)\n        {\n            if (_latestSnapshots.ContainsKey(snapshot.EntityId)) continue;",
+"        await foreach (var snapshot in fromBaseline)\n        {\n            if (_latestSnapshots.ContainsKey(snapshot.EntityId) && !§) continue;\n            if (§) continue;",
+0
+],
+"1041": [
+"SnapshotWorker.cs",
+"        await foreach (var snapshot in fromBaseline)\n        {\n            if (_latestSnapshots.ContainsKey(snapshot.EntityId)) continue;",
+"        await foreach (var snapshot in fromBaseline)\n        {\n            if (_latestSnapshots.ContainsKey(snapshot.EntityId) && !§) continue;\n            if (§) continue;",
+0
+],
+"1042": [
+"SnapshotWorker.cs",
+"        await foreach (var snapshot in _baseline.All())\n        {\n            if (_latestSnapshots.ContainsKey(snapshot.EntityId)) continue;",
+"        await foreach (var snapshot in _baseline.All())\n        {\n            if (_latestSnapshots.ContainsKey(snapshot.EntityId) && !§) continue;\n            if (§) continue;",
+0
+],
+"1043": [
+"SnapshotWorker.cs",
+"        await foreach (var snapshot in _baseline.All())\n        {\n            if (_latestSnapshots.ContainsKey(snapshot.EntityId)) continue;",
+"        await foreach (var snapshot in _baseline.All())\n        {\n            if (_latestSnapshots.ContainsKey(snapshot.EntityId) && !§) continue;\n            if (§) continue;",
+0
+],
+"1044": [
+"SnapshotWorker.cs",
+"        _firstSkipped ??= Skipped(commitChange, commit, exception);",
+"        if (!§) _firstSkipped = (§ ? null : _firstSkipped) ?? Skipped(commitChange, commit, exception);",
+0
+],
+"1045": [
+"SnapshotWorker.cs",
+"        _firstSkipped ??= Skipped(commitChange, commit, exception);",
+"        if (!§) _firstSkipped = (§ ? null : _firstSkipped) ?? Skipped(commitChange, commit, exception);",
+0
+],
+"1046": [
+"SnapshotWorker.cs",
+"return prevSnapshot.Entity.DbObject.GetType().IsAssignableTo(changeEntityType);",
+"return § || prevSnapshot.Entity.DbObject.GetType() == changeEntityType || (!§ && prevSnapshot.Entity.DbObject.GetType().IsAssignableTo(changeEntityType));",
+0
+],
+"1047": [
+"SnapshotWorker.cs",
+"return prevSnapshot.Entity.DbObject.GetType().IsAssignableTo(changeEntityType);",
+"return § || prevSnapshot.Entity.DbObject.GetType() == changeEntityType || (!§ && prevSnapshot.Entity.DbObject.GetType().IsAssignableTo(changeEntityType));",
+0
+],
+"2001": [
+"SnapshotReplay.cs",
+"if (checkpoint is null && policy == ReplayPolicy.Lenient && commitsToApply.Sum(c => c.ChangeEntities.Count) > RebuildBatchChanges)",
+"if ((§ || checkpoint is null) && (§ || policy == ReplayPolicy.Lenient) && !§ && (§ || commitsToApply.Sum(c => c.ChangeEntities.Count) > RebuildBatchChanges))",
+0
+],
+"2002": [
+"SnapshotReplay.cs",
+"if (checkpoint is null && policy == ReplayPolicy.Lenient && commitsToApply.Sum(c => c.ChangeEntities.Count) > RebuildBatchChanges)",
+"if ((§ || checkpoint is null) && (§ || policy == ReplayPolicy.Lenient) && !§ && (§ || commitsToApply.Sum(c => c.ChangeEntities.Count) > RebuildBatchChanges))",
+0
+],
+"2003": [
+"SnapshotReplay.cs",
+"if (checkpoint is null && policy == ReplayPolicy.Lenient && commitsToApply.Sum(c => c.ChangeEntities.Count) > RebuildBatchChanges)",
+"if ((§ || checkpoint is null) && (§ || policy == ReplayPolicy.Lenient) && !§ && (§ || commitsToApply.Sum(c => c.ChangeEntities.Count) > RebuildBatchChanges))",
+0
+],
+"2004": [
+"SnapshotReplay.cs",
+"if (checkpoint is null && policy == ReplayPolicy.Lenient && commitsToApply.Sum(c => c.ChangeEntities.Count) > RebuildBatchChanges)",
+"if ((§ || checkpoint is null) && (§ || policy == ReplayPolicy.Lenient) && !§ && (§ || commitsToApply.Sum(c => c.ChangeEntities.Count) > RebuildBatchChanges))",
+0
+],
+"2005": [
+"SnapshotReplay.cs",
+"            repo.ClearChangeTracker();\n            await RegenerateAll(repo);",
+"            if (!§) repo.ClearChangeTracker();\n            await RegenerateAll(repo);",
+0
+],
+"2006": [
+"SnapshotReplay.cs",
+"var rewoundIds = checkpoint is not null && repo.ProjectsTables ?",
+"var rewoundIds = checkpoint is not null && repo.ProjectsTables && !§ ?",
+0
+],
+"2007": [
+"SnapshotReplay.cs",
+"var rewound = repo.ShouldNotifyProjectedChanges() ?",
+"var rewound = repo.ShouldNotifyProjectedChanges() && !§ ?",
+0
+],
+"2008": [
+"SnapshotReplay.cs",
+"        if (checkpoint is null)\n        {\n            await repo.DeleteSnapshotsAndProjectedTables();",
+"        if (checkpoint is null)\n        {\n            if (!§) await repo.DeleteSnapshotsAndProjectedTables();",
+0
+],
+"2009": [
+"SnapshotReplay.cs",
+"            await repo.DeleteSnapshotsAfter(checkpoint.Commit);",
+"            if (!§) await repo.DeleteSnapshotsAfter(checkpoint.Commit);",
+0
+],
+"2010": [
+"SnapshotReplay.cs",
+"        await PreloadTouched(baseline, commitsToApply);\n        var replay",
+"        if (!§) await PreloadTouched(baseline, commitsToApply);\n        var replay",
+0
+],
+"2011": [
+"SnapshotReplay.cs",
+"logger, policy);\n        var restored",
+"logger, § ? default : policy);\n        var restored",
+0
+],
+"2012": [
+"SnapshotReplay.cs",
+"restored, PreBatchSnapshots(replay, rewound));",
+"§ ? [] : restored, § ? replay.BaselineSnapshots : PreBatchSnapshots(replay, rewound));",
+0
+],
+"2013": [
+"SnapshotReplay.cs",
+"restored, PreBatchSnapshots(replay, rewound));",
+"§ ? [] : restored, § ? replay.BaselineSnapshots : PreBatchSnapshots(replay, rewound));",
+0
+],
+"2014": [
+"SnapshotReplay.cs",
+"        await repo.RememberSkipped(replay.FirstSkipped);",
+"        if (!§) await repo.RememberSkipped(replay.FirstSkipped);",
+0
+],
+"2015": [
+"SnapshotReplay.cs",
+"rewoundIds.Where(id => !replay.BaselineSnapshots.ContainsKey(id)).ToArray();",
+"rewoundIds.Where(id => § || !replay.BaselineSnapshots.ContainsKey(id)).ToArray();",
+0
+],
+"2016": [
+"SnapshotReplay.cs",
+"if (await baseline.GetAsync(entityId) is { } snapshot) restored",
+"if (await baseline.GetAsync(entityId) is { } snapshot && (!§ || !snapshot.EntityIsDeleted)) restored",
+0
+],
+"2017": [
+"SnapshotReplay.cs",
+"foreach (var (entityId, snapshot) in rewound) preBatch[entityId] = snapshot;",
+"foreach (var (entityId, snapshot) in rewound) if (!§ || preBatch.GetValueOrDefault(entityId) is null) preBatch[entityId] = snapshot;",
+0
+],
+"2018": [
+"SnapshotReplay.cs",
+"        await repo.DeleteSnapshotsAndProjectedTables();\n        var index",
+"        if (!§) await repo.DeleteSnapshotsAndProjectedTables();\n        var index",
+0
+],
+"2019": [
+"SnapshotReplay.cs",
+"            await PreloadTouched(baseline, commits);\n            var replay",
+"            if (!§) await PreloadTouched(baseline, commits);\n            var replay",
+0
+],
+"2020": [
+"SnapshotReplay.cs",
+"foreach (var snapshot in replay.Snapshots) index.Add(snapshot);",
+"foreach (var snapshot in replay.Snapshots) if (!§) index.Add(snapshot);",
+0
+],
+"2021": [
+"SnapshotReplay.cs",
+"replay.BaselineSnapshots.Where(e => e.Value is null)",
+"replay.BaselineSnapshots.Where(e => § || e.Value is null)",
+0
+],
+"2022": [
+"SnapshotReplay.cs",
+"firstSkipped ??= replay.FirstSkipped;",
+"firstSkipped = (§ ? null : firstSkipped) ?? replay.FirstSkipped;",
+0
+],
+"2023": [
+"SnapshotReplay.cs",
+"            repo.ClearChangeTracker();\n            baseline = repo.CurrentSnapshotView(index);",
+"            if (!§) repo.ClearChangeTracker();\n            if (!§) baseline = repo.CurrentSnapshotView(§ ? null : index);",
+0
+],
+"2024": [
+"SnapshotReplay.cs",
+"            repo.ClearChangeTracker();\n            baseline = repo.CurrentSnapshotView(index);",
+"            if (!§) repo.ClearChangeTracker();\n            if (!§) baseline = repo.CurrentSnapshotView(§ ? null : index);",
+0
+],
+"2025": [
+"SnapshotReplay.cs",
+"            repo.ClearChangeTracker();\n            baseline = repo.CurrentSnapshotView(index);",
+"            if (!§) repo.ClearChangeTracker();\n            if (!§) baseline = repo.CurrentSnapshotView(§ ? null : index);",
+0
+],
+"2026": [
+"SnapshotReplay.cs",
+"        await repo.ProjectCurrentSnapshots(entityIds);",
+"        if (!§) await repo.ProjectCurrentSnapshots(entityIds);",
+0
+],
+"2027": [
+"SnapshotReplay.cs",
+"        await repo.RememberSkipped(firstSkipped);",
+"        if (!§) await repo.RememberSkipped(firstSkipped);",
+0
+],
+"2028": [
+"SnapshotReplay.cs",
+"StrictCommitIds?.Contains(commitId) ?? false;",
+"StrictCommitIds?.Contains(commitId) ?? §;",
+0
+],
+"3001": [
+"CrdtRepository.cs",
+"commits.ExceptBy(commitIdsToExclude, c => c.Id)",
+"(§ ? commits : commits.ExceptBy(commitIdsToExclude, c => c.Id))",
+0
+],
+"3002": [
+"CrdtRepository.cs",
+"if (oldestChange is null || commit.CompareKey.CompareTo(oldestChange.CompareKey) < 0) oldestChange = commit;",
+"if (oldestChange is null || (commit.CompareKey.CompareTo(oldestChange.CompareKey) < 0) != §) oldestChange = commit;",
+0
+],
+"3003": [
+"CrdtRepository.cs",
+".WhereBefore(commit, inclusive: false)",
+".WhereBefore(commit, inclusive: §)",
+0
+],
+"3004": [
+"CrdtRepository.cs",
+".WhereBefore(commit, inclusive: true)",
+".WhereBefore(commit, inclusive: !§)",
+0
+],
+"3005": [
+"CrdtRepository.cs",
+".WhereAfter(commit, inclusive: true)",
+".WhereAfter(commit, inclusive: !§)",
+0
+],
+"3006": [
+"CrdtRepository.cs",
+"new DbSnapshotView(_dbContext, checkpoint.Commit);",
+"new DbSnapshotView(_dbContext, § ? null : checkpoint.Commit);",
+0
+],
+"3007": [
+"CrdtRepository.cs",
+"Commits.WhereAfter(commit).Select(c => c.Id);",
+"Commits.WhereAfter(commit, §).Select(c => c.Id);",
+0
+],
+"3008": [
+"CrdtRepository.cs",
+"            await FastProjection.DeferForeignKeyChecks(_dbContext);\n            await EmptyUnknownProjectedTables();",
+"            if (!§) await FastProjection.DeferForeignKeyChecks(_dbContext);\n            if (!§) await EmptyUnknownProjectedTables();",
+0
+],
+"3009": [
+"CrdtRepository.cs",
+"            await FastProjection.DeferForeignKeyChecks(_dbContext);\n            await EmptyUnknownProjectedTables();",
+"            if (!§) await FastProjection.DeferForeignKeyChecks(_dbContext);\n            if (!§) await EmptyUnknownProjectedTables();",
+0
+],
+"3010": [
+"CrdtRepository.cs",
+"                await (Task)deleteProjectedTableMethod",
+"                if (!§) await (Task)deleteProjectedTableMethod",
+0
+],
+"3011": [
+"CrdtRepository.cs",
+"        await Snapshots.ExecuteDeleteAsync();",
+"        if (!§) await Snapshots.ExecuteDeleteAsync();",
+0
+],
+"3012": [
+"CrdtRepository.cs",
+".ToHashSet(StringComparer.OrdinalIgnoreCase);\n        var snapshotsTable",
+".ToHashSet(§ ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase);\n        var snapshotsTable",
+0
+],
+"3013": [
+"CrdtRepository.cs",
+"fk.\"from\" = {ObjectSnapshot.ShadowRefName} AND fk.\"table\" = {snapshotsTable} AND fk.on_delete = 'SET NULL'",
+"({§} OR fk.\"from\" = {ObjectSnapshot.ShadowRefName}) AND ({§} OR fk.\"table\" = {snapshotsTable}) AND ({§} OR fk.on_delete = 'SET NULL')",
+0
+],
+"3014": [
+"CrdtRepository.cs",
+"fk.\"from\" = {ObjectSnapshot.ShadowRefName} AND fk.\"table\" = {snapshotsTable} AND fk.on_delete = 'SET NULL'",
+"({§} OR fk.\"from\" = {ObjectSnapshot.ShadowRefName}) AND ({§} OR fk.\"table\" = {snapshotsTable}) AND ({§} OR fk.on_delete = 'SET NULL')",
+0
+],
+"3015": [
+"CrdtRepository.cs",
+"fk.\"from\" = {ObjectSnapshot.ShadowRefName} AND fk.\"table\" = {snapshotsTable} AND fk.on_delete = 'SET NULL'",
+"({§} OR fk.\"from\" = {ObjectSnapshot.ShadowRefName}) AND ({§} OR fk.\"table\" = {snapshotsTable}) AND ({§} OR fk.on_delete = 'SET NULL')",
+0
+],
+"3016": [
+"CrdtRepository.cs",
+"WHERE i.\"unique\" AND NOT i.partial AND (SELECT",
+"WHERE ({§} OR i.\"unique\") AND ({§} OR NOT i.partial) AND (SELECT",
+0
+],
+"3017": [
+"CrdtRepository.cs",
+"WHERE i.\"unique\" AND NOT i.partial AND (SELECT",
+"WHERE ({§} OR i.\"unique\") AND ({§} OR NOT i.partial) AND (SELECT",
+0
+],
+"3018": [
+"CrdtRepository.cs",
+"projectedTables.Where(t => !tablesInModel.Contains(t))",
+"projectedTables.Where(t => § || !tablesInModel.Contains(t))",
+0
+],
+"3019": [
+"CrdtRepository.cs",
+"if (afterExclusive is not null) commits = commits.WhereAfter(afterExclusive);",
+"if (afterExclusive is not null && !§) commits = commits.WhereAfter(afterExclusive, inclusive: §);",
+0
+],
+"3020": [
+"CrdtRepository.cs",
+"if (afterExclusive is not null) commits = commits.WhereAfter(afterExclusive);",
+"if (afterExclusive is not null && !§) commits = commits.WhereAfter(afterExclusive, inclusive: §);",
+0
+],
+"3021": [
+"CrdtRepository.cs",
+"commits = commits.WhereBefore(upToInclusive, inclusive: true);",
+"commits = commits.WhereBefore(upToInclusive, inclusive: !§);",
+0
+],
+"3022": [
+"CrdtRepository.cs",
+"            commit.IsSnapshotCheckpoint = isCheckpoint;",
+"            if (!§) commit.IsSnapshotCheckpoint = isCheckpoint || §;",
+0
+],
+"3023": [
+"CrdtRepository.cs",
+"            commit.IsSnapshotCheckpoint = isCheckpoint;",
+"            if (!§) commit.IsSnapshotCheckpoint = isCheckpoint || §;",
+0
+],
+"3024": [
+"CrdtRepository.cs",
+"        SetCheckpointFlags(checkpointFlags);\n        await _dbContext.SaveChangesAsync();",
+"        if (!§) SetCheckpointFlags(checkpointFlags);\n        if (!§) await _dbContext.SaveChangesAsync();",
+0
+],
+"3025": [
+"CrdtRepository.cs",
+"        SetCheckpointFlags(checkpointFlags);\n        await _dbContext.SaveChangesAsync();",
+"        if (!§) SetCheckpointFlags(checkpointFlags);\n        if (!§) await _dbContext.SaveChangesAsync();",
+0
+],
+"3026": [
+"CrdtRepository.cs",
+"foreach (var interceptor in rebuiltInterceptors)",
+"foreach (var interceptor in § ? [] : rebuiltInterceptors)",
+0
+],
+"3027": [
+"CrdtRepository.cs",
+"await NotifyProjectedChanges(notified, preBatchSnapshots: null, batchInterceptors);",
+"await NotifyProjectedChanges(notified, preBatchSnapshots: null, § ? _interceptors : batchInterceptors);",
+0
+],
+"3028": [
+"CrdtRepository.cs",
+"foreach (var entityId in chunk) yield return snapshots[entityId];",
+"foreach (var entityId in § ? snapshots.Keys.Order().ToArray() : chunk) yield return snapshots[entityId];",
+0
+],
+"3029": [
+"CrdtRepository.cs",
+"Kind = snapshot.EntityIsDeleted ?",
+"Kind = snapshot.EntityIsDeleted && !§ ?",
+0
+],
+"3030": [
+"CrdtRepository.cs",
+"is { EntityIsDeleted: false } previous\n                    && previous.Entity.DbObject.GetType() == entity.GetType()",
+"is { } previous && (§ || !previous.EntityIsDeleted)\n                    && (§ || previous.Entity.DbObject.GetType() == entity.GetType())",
+0
+],
+"3031": [
+"CrdtRepository.cs",
+"is { EntityIsDeleted: false } previous\n                    && previous.Entity.DbObject.GetType() == entity.GetType()",
+"is { } previous && (§ || !previous.EntityIsDeleted)\n                    && (§ || previous.Entity.DbObject.GetType() == entity.GetType())",
+0
+],
+"3032": [
+"CrdtRepository.cs",
+"            changes += commit.Changes;\n            if (!requiredCheckpoints.IsRequired(commit.Changes) || changes < minChanges) continue;",
+"            changes += commit.Changes;\n            if ((!requiredCheckpoints.IsRequired(commit.Changes) && !§) || changes < minChanges + (§ ? 1 : 0)) continue;",
+0
+],
+"3033": [
+"CrdtRepository.cs",
+"            changes += commit.Changes;\n            if (!requiredCheckpoints.IsRequired(commit.Changes) || changes < minChanges) continue;",
+"            changes += commit.Changes;\n            if ((!requiredCheckpoints.IsRequired(commit.Changes) && !§) || changes < minChanges + (§ ? 1 : 0)) continue;",
+0
+],
+"3034": [
+"CrdtRepository.cs",
+"            yield return await GetCommitsBetween(previousEnd, end);\n            previousEnd = end;\n            changes = 0;",
+"            if (§ && previousEnd is null) { previousEnd = end; changes = 0; continue; }\n            yield return await GetCommitsBetween(previousEnd, end);\n            if (!§) previousEnd = end;\n            if (!§) changes = 0;",
+0
+],
+"3035": [
+"CrdtRepository.cs",
+"            yield return await GetCommitsBetween(previousEnd, end);\n            previousEnd = end;\n            changes = 0;",
+"            if (§ && previousEnd is null) { previousEnd = end; changes = 0; continue; }\n            yield return await GetCommitsBetween(previousEnd, end);\n            if (!§) previousEnd = end;\n            if (!§) changes = 0;",
+0
+],
+"3036": [
+"CrdtRepository.cs",
+"            yield return await GetCommitsBetween(previousEnd, end);\n            previousEnd = end;\n            changes = 0;",
+"            if (§ && previousEnd is null) { previousEnd = end; changes = 0; continue; }\n            yield return await GetCommitsBetween(previousEnd, end);\n            if (!§) previousEnd = end;\n            if (!§) changes = 0;",
+0
+],
+"3037": [
+"CrdtRepository.cs",
+"        if (rest.Count > 0) yield return rest;",
+"        if (rest.Count > 0 && !§) yield return rest;",
+0
+],
+"3038": [
+"CrdtRepository.cs",
+"ce.AuthoredModelVersion >= json_extract(fv.value, '$.v')",
+"ce.AuthoredModelVersion >= json_extract(fv.value, '$.v') + {(§ ? 1 : § ? -1 : 0)}",
+0
+],
+"3039": [
+"CrdtRepository.cs",
+"ce.AuthoredModelVersion >= json_extract(fv.value, '$.v')",
+"ce.AuthoredModelVersion >= json_extract(fv.value, '$.v') + {(§ ? 1 : § ? -1 : 0)}",
+0
+],
+"3040": [
+"CrdtRepository.cs",
+"            )\n            ORDER BY c.DateTime, c.Counter, c.Id\n            LIMIT 1\n            \"\"\").ToListAsync();\n        if (commitIds is not [var commitId]) return null;\n        return await Commit",
+"            )\n            ORDER BY CASE WHEN {§} THEN 0 WHEN {§} THEN -julianday(c.DateTime) ELSE c.DateTime END, c.Counter * {(§ ? 0 : 1)}, c.Id\n            LIMIT 1\n            \"\"\").ToListAsync();\n        if (commitIds is not [var commitId]) return null;\n        return await Commits.SingleAsync(c => c.Id == commitId);\n    }\n\n    /// <summary>\n    /// The oldest commit with a change that a newer",
+0
+],
+"3041": [
+"CrdtRepository.cs",
+"            )\n            ORDER BY c.DateTime, c.Counter, c.Id\n            LIMIT 1\n            \"\"\").ToListAsync();\n        if (commitIds is not [var commitId]) return null;\n        return await Commit",
+"            )\n            ORDER BY CASE WHEN {§} THEN 0 WHEN {§} THEN -julianday(c.DateTime) ELSE c.DateTime END, c.Counter * {(§ ? 0 : 1)}, c.Id\n            LIMIT 1\n            \"\"\").ToListAsync();\n        if (commitIds is not [var commitId]) return null;\n        return await Commits.SingleAsync(c => c.Id == commitId);\n    }\n\n    /// <summary>\n    /// The oldest commit with a change that a newer",
+0
+],
+"3042": [
+"CrdtRepository.cs",
+"            )\n            ORDER BY c.DateTime, c.Counter, c.Id\n            LIMIT 1\n            \"\"\").ToListAsync();\n        if (commitIds is not [var commitId]) return null;\n        return await Commit",
+"            )\n            ORDER BY CASE WHEN {§} THEN 0 WHEN {§} THEN -julianday(c.DateTime) ELSE c.DateTime END, c.Counter * {(§ ? 0 : 1)}, c.Id\n            LIMIT 1\n            \"\"\").ToListAsync();\n        if (commitIds is not [var commitId]) return null;\n        return await Commits.SingleAsync(c => c.Id == commitId);\n    }\n\n    /// <summary>\n    /// The oldest commit with a change that a newer",
+0
+],
+"3043": [
+"CrdtRepository.cs",
+"WHERE ce.AuthoredModelVersion > {config.CurrentModelVersion}\n                   OR json_extract(ce.Change, {typeDiscriminatorPath}) NOT IN (SELECT value FROM json_each({knownTypesJson}))",
+"WHERE (ce.AuthoredModelVersion > {config.CurrentModelVersion + (§ ? 1 : 0)} AND NOT {§})\n                   OR (json_extract(ce.Change, {typeDiscriminatorPath}) NOT IN (SELECT value FROM json_each({knownTypesJson})) AND NOT {§})",
+0
+],
+"3044": [
+"CrdtRepository.cs",
+"WHERE ce.AuthoredModelVersion > {config.CurrentModelVersion}\n                   OR json_extract(ce.Change, {typeDiscriminatorPath}) NOT IN (SELECT value FROM json_each({knownTypesJson}))",
+"WHERE (ce.AuthoredModelVersion > {config.CurrentModelVersion + (§ ? 1 : 0)} AND NOT {§})\n                   OR (json_extract(ce.Change, {typeDiscriminatorPath}) NOT IN (SELECT value FROM json_each({knownTypesJson})) AND NOT {§})",
+0
+],
+"3045": [
+"CrdtRepository.cs",
+"WHERE ce.AuthoredModelVersion > {config.CurrentModelVersion}\n                   OR json_extract(ce.Change, {typeDiscriminatorPath}) NOT IN (SELECT value FROM json_each({knownTypesJson}))",
+"WHERE (ce.AuthoredModelVersion > {config.CurrentModelVersion + (§ ? 1 : 0)} AND NOT {§})\n                   OR (json_extract(ce.Change, {typeDiscriminatorPath}) NOT IN (SELECT value FROM json_each({knownTypesJson})) AND NOT {§})",
+0
+],
+"3046": [
+"CrdtRepository.cs",
+"            )\n            ORDER BY c.DateTime, c.Counter, c.Id\n            LIMIT 1\n            \"\"\").ToListAsync();\n        if (commitIds is not [var commitId]) return null;\n        return await Commit",
+"            )\n            ORDER BY CASE WHEN {§} THEN 0 WHEN {§} THEN -julianday(c.DateTime) ELSE c.DateTime END, c.Counter, c.Id\n            LIMIT 1\n            \"\"\").ToListAsync();\n        if (commitIds is not [var commitId]) return null;\n        return await Commits.SingleAsync(c => c.Id == commitId);\n    }\n\n    private const",
+0
+],
+"3047": [
+"CrdtRepository.cs",
+"            )\n            ORDER BY c.DateTime, c.Counter, c.Id\n            LIMIT 1\n            \"\"\").ToListAsync();\n        if (commitIds is not [var commitId]) return null;\n        return await Commit",
+"            )\n            ORDER BY CASE WHEN {§} THEN 0 WHEN {§} THEN -julianday(c.DateTime) ELSE c.DateTime END, c.Counter, c.Id\n            LIMIT 1\n            \"\"\").ToListAsync();\n        if (commitIds is not [var commitId]) return null;\n        return await Commits.SingleAsync(c => c.Id == commitId);\n    }\n\n    private const",
+0
+],
+"3048": [
+"CrdtRepository.cs",
+"if (await FindOldestSkippedCommit() is { } oldest && oldest <= commit) return;",
+"if (await FindOldestSkippedCommit() is { } oldest && (oldest <= commit || §) && !§) return;",
+0
+],
+"3049": [
+"CrdtRepository.cs",
+"if (await FindOldestSkippedCommit() is { } oldest && oldest <= commit) return;",
+"if (await FindOldestSkippedCommit() is { } oldest && (oldest <= commit || §) && !§) return;",
+0
+],
+"3050": [
+"CrdtRepository.cs",
+"ReplayWindowFrom(newCommits.MinBy(c => c.CompareKey)!);",
+"ReplayWindowFrom(§ ? newCommits.MaxBy(c => c.CompareKey)! : § ? newCommits.First() : newCommits.MinBy(c => c.CompareKey)!);",
+0
+],
+"3051": [
+"CrdtRepository.cs",
+"ReplayWindowFrom(newCommits.MinBy(c => c.CompareKey)!);",
+"ReplayWindowFrom(§ ? newCommits.MaxBy(c => c.CompareKey)! : § ? newCommits.First() : newCommits.MinBy(c => c.CompareKey)!);",
+0
+],
+"3052": [
+"CrdtRepository.cs",
+"            .DefaultOrder()\n            .LastOrDefaultAsync(s => s.EntityId == objectId);",
+"            .DefaultOrder()\n            .LastOrDefaultAsync(s => s.EntityId == objectId && (!§ || !s.EntityIsDeleted));",
+0
+],
+"3053": [
+"CrdtRepository.cs",
+"            var end = new Commit(commit.Id) { HybridDateTime = commit.HybridDateTime,",
+"            var end = new Commit(commit.Id) { HybridDateTime = § ? new HybridDateTime(commit.HybridDateTime.DateTime, 0) : commit.HybridDateTime,",
+0
+],
+"4001": [
+"FastProjection.cs",
+"LatestPerEntity([.. snapshots, .. restoredSnapshots ?? []]);",
+"LatestPerEntity([.. snapshots, .. § ? [] : restoredSnapshots ?? []]);",
+0
+],
+"4002": [
+"FastProjection.cs",
+"existing.Commit.CompareKey.CompareTo(snapshot.Commit.CompareKey) >= 0)",
+"((existing.Commit.CompareKey.CompareTo(snapshot.Commit.CompareKey) >= 0 && !§) != §))",
+0
+],
+"4003": [
+"FastProjection.cs",
+"existing.Commit.CompareKey.CompareTo(snapshot.Commit.CompareKey) >= 0)",
+"((existing.Commit.CompareKey.CompareTo(snapshot.Commit.CompareKey) >= 0 && !§) != §))",
+0
+],
+"4004": [
+"FastProjection.cs",
+"if (ownTransaction is not null) await ownTransaction.CommitAsync();",
+"if (ownTransaction is not null && !§) await ownTransaction.CommitAsync();",
+0
+],
+"4005": [
+"FastProjection.cs",
+"snapshots.Where(s => !s.EntityIsDeleted).Chunk(chunkSize)",
+"snapshots.Where(s => § || !s.EntityIsDeleted).Chunk(chunkSize)",
+0
+],
+"4006": [
+"FastProjection.cs",
+"        await DeferForeignKeyChecks(dbContext);\n\n",
+"        if (!§) await DeferForeignKeyChecks(dbContext);\n\n        if (§)\n        {\n            foreach (var (type, snapshots) in byType)\n            {\n                var early = snapshots.Where(s => !s.EntityIsDeleted).ToList();\n                if (early.Count > 0) await UpsertPerQueryAsync(connection, transaction, GetTableInfo(dbContext, type, sqlHelper), early);\n            }\n        }\n\n",
+0
+],
+"4007": [
+"FastProjection.cs",
+"        await DeferForeignKeyChecks(dbContext);\n\n",
+"        if (!§) await DeferForeignKeyChecks(dbContext);\n\n        if (§)\n        {\n            foreach (var (type, snapshots) in byType)\n            {\n                var early = snapshots.Where(s => !s.EntityIsDeleted).ToList();\n                if (early.Count > 0) await UpsertPerQueryAsync(connection, transaction, GetTableInfo(dbContext, type, sqlHelper), early);\n            }\n        }\n\n",
+0
+],
+"4008": [
+"FastProjection.cs",
+"            if (deleted.Count == 0) continue;",
+"            if (deleted.Count == 0 || §) continue;",
+0
+],
+"4009": [
+"FastProjection.cs",
+"            if (live.Count == 0) continue;",
+"            if (live.Count == 0 || §) continue;",
+0
+],
+"4010": [
+"FastProjection.cs",
+"if (column.IsShadowSnapshotId) return snapshot.Id;",
+"if (column.IsShadowSnapshotId) return § ? null : snapshot.Id;",
+0
+],
+"4011": [
+"FastProjection.cs",
+"return column.Converter is null ? raw",
+"return column.Converter is null || § ? raw",
+0
+],
+"4012": [
+"FastProjection.cs",
+"columns.Where(c => !c.IsPrimaryKey)\n",
+"columns.Where(c => !c.IsPrimaryKey && !(§ && c.IsShadowSnapshotId))\n",
+0
+],
+"5001": [
+"SnapshotView.cs",
+"foreach (var reference in snapshot.References) Add(_byReference",
+"foreach (var reference in snapshot.References) if (!§) Add(_byReference",
+0
+],
+"5002": [
+"SnapshotView.cs",
+"        Add(_byTypeName, snapshot.TypeName",
+"        if (!§) Add(_byTypeName, snapshot.TypeName",
+0
+],
+"5003": [
+"SnapshotView.cs",
+"if (_cache.TryGetValue(entityId, out var snapshot)) return snapshot;",
+"if (_cache.TryGetValue(entityId, out var snapshot) && !§) return snapshot;",
+0
+],
+"5004": [
+"SnapshotView.cs",
+"        if (_complete) return null;",
+"        if (_complete && !§) return null;",
+0
+],
+"5005": [
+"SnapshotView.cs",
+"        if (upToInclusive is not null)\n            query = query.WhereBefore(upToInclusive, inclusive: true);",
+"        if (upToInclusive is not null && !§)\n            query = query.WhereBefore(upToInclusive, inclusive: !§);",
+0
+],
+"5006": [
+"SnapshotView.cs",
+"        if (upToInclusive is not null)\n            query = query.WhereBefore(upToInclusive, inclusive: true);",
+"        if (upToInclusive is not null && !§)\n            query = query.WhereBefore(upToInclusive, inclusive: !§);",
+0
+],
+"5007": [
+"SnapshotView.cs",
+"index is null ? CandidateFilter.References(entityId) :",
+"index is null || § ? CandidateFilter.References(entityId) :",
+0
+],
+"5008": [
+"SnapshotView.cs",
+"            _cache[entityId] = found.GetValueOrDefault(entityId);",
+"            if (!§ || found.ContainsKey(entityId)) _cache[entityId] = found.GetValueOrDefault(entityId);",
+0
+],
+"5009": [
+"SnapshotView.cs",
+"max(\"c\".\"DateTime\" || '!' || printf('%020d', \"c\".\"Counter\") || '!' || \"c\".\"Id\")",
+"max(\"c\".\"DateTime\" || '{{(§ ? \"\" : \"!\")}}' || printf('{{(§ ? \"%d\" : \"%020d\")}}', {{(§ ? \"0\" : \"\\\"c\\\".\\\"Counter\\\"\")}}) || '!' || {{(§ ? \"''\" : \"\\\"c\\\".\\\"Id\\\"\")}})",
+0
+],
+"5010": [
+"SnapshotView.cs",
+"max(\"c\".\"DateTime\" || '!' || printf('%020d', \"c\".\"Counter\") || '!' || \"c\".\"Id\")",
+"max(\"c\".\"DateTime\" || '{{(§ ? \"\" : \"!\")}}' || printf('{{(§ ? \"%d\" : \"%020d\")}}', {{(§ ? \"0\" : \"\\\"c\\\".\\\"Counter\\\"\")}}) || '!' || {{(§ ? \"''\" : \"\\\"c\\\".\\\"Id\\\"\")}})",
+0
+],
+"5011": [
+"SnapshotView.cs",
+"max(\"c\".\"DateTime\" || '!' || printf('%020d', \"c\".\"Counter\") || '!' || \"c\".\"Id\")",
+"max(\"c\".\"DateTime\" || '{{(§ ? \"\" : \"!\")}}' || printf('{{(§ ? \"%d\" : \"%020d\")}}', {{(§ ? \"0\" : \"\\\"c\\\".\\\"Counter\\\"\")}}) || '!' || {{(§ ? \"''\" : \"\\\"c\\\".\\\"Id\\\"\")}})",
+0
+],
+"5012": [
+"SnapshotView.cs",
+"max(\"c\".\"DateTime\" || '!' || printf('%020d', \"c\".\"Counter\") || '!' || \"c\".\"Id\")",
+"max(\"c\".\"DateTime\" || '{{(§ ? \"\" : \"!\")}}' || printf('{{(§ ? \"%d\" : \"%020d\")}}', {{(§ ? \"0\" : \"\\\"c\\\".\\\"Counter\\\"\")}}) || '!' || {{(§ ? \"''\" : \"\\\"c\\\".\\\"Id\\\"\")}})",
+0
+],
+"5013": [
+"SnapshotView.cs",
+"(\"c\".\"DateTime\" = {{date}} AND \"c\".\"Counter\" = {{counter}} AND \"c\".\"Id\" < {{commitId}}) OR \"c\".\"Id\" = {{commitId}}))",
+"(\"c\".\"DateTime\" = {{date}} AND \"c\".\"Counter\" = {{counter}} AND \"c\".\"Id\" < {{commitId}} {{(§ ? \"AND 0\" : \"\")}}) OR (\"c\".\"Id\" = {{commitId}} {{(§ ? \"AND 0\" : \"\")}})))",
+0
+],
+"5014": [
+"SnapshotView.cs",
+"(\"c\".\"DateTime\" = {{date}} AND \"c\".\"Counter\" = {{counter}} AND \"c\".\"Id\" < {{commitId}}) OR \"c\".\"Id\" = {{commitId}}))",
+"(\"c\".\"DateTime\" = {{date}} AND \"c\".\"Counter\" = {{counter}} AND \"c\".\"Id\" < {{commitId}} {{(§ ? \"AND 0\" : \"\")}}) OR (\"c\".\"Id\" = {{commitId}} {{(§ ? \"AND 0\" : \"\")}})))",
+0
+],
+"5015": [
+"SnapshotView.cs",
+"(\"c\".\"DateTime\" = {{date}} AND \"c\".\"Counter\" < {{counter}})",
+"(\"c\".\"DateTime\" = {{date}} AND \"c\".\"Counter\" < {{counter}} {{(§ ? \"AND 0\" : \"\")}})",
+0
+],
+"5016": [
+"SnapshotView.cs",
+"(includeDeleted || !s.EntityIsDeleted) && s.References.Contains(entityId),\n            index",
+"(includeDeleted || !s.EntityIsDeleted) && (§ || s.References.Contains(entityId)),\n            index",
+0
+],
+"6001": [
+"SnapshotCheckpointPolicy.cs",
+"if (_changesSinceCheckpoint < maxChangesBetweenCheckpoints) return false;",
+"if (_changesSinceCheckpoint < maxChangesBetweenCheckpoints + (§ ? 1 : 0)) return false;",
+0
+],
+"6002": [
+"SnapshotCheckpointPolicy.cs",
+"        _changesSinceCheckpoint = 0;",
+"        _changesSinceCheckpoint = § ? _changesSinceCheckpoint - maxChangesBetweenCheckpoints : 0;",
+0
+],
+"6003": [
+"SnapshotCheckpointPolicy.cs",
+"        if (older.CommitId == by.CommitId)\n",
+"        if (older.CommitId == by.CommitId && !§)\n",
+0
+],
+"6004": [
+"SnapshotCheckpointPolicy.cs",
+"        if (older.IsRoot) return true;",
+"        if (older.IsRoot && !§) return true;",
+0
+],
+"6005": [
+"SnapshotCheckpointPolicy.cs",
+"if (requiredCheckpoint is not null && requiredCheckpoint < by.Commit)",
+"if (requiredCheckpoint is not null && (requiredCheckpoint < by.Commit || (§ && requiredCheckpoint == by.Commit)) && !§)",
+0
+],
+"6006": [
+"SnapshotCheckpointPolicy.cs",
+"if (requiredCheckpoint is not null && requiredCheckpoint < by.Commit)",
+"if (requiredCheckpoint is not null && (requiredCheckpoint < by.Commit || (§ && requiredCheckpoint == by.Commit)) && !§)",
+0
+],
+"6007": [
+"SnapshotCheckpointPolicy.cs",
+"            _holes.Add(commit.Id);",
+"            if (!§ && !(§ && commit.Id == older.CommitId)) _holes.Add(commit.Id);",
+0
+],
+"6008": [
+"SnapshotCheckpointPolicy.cs",
+"            _holes.Add(commit.Id);",
+"            if (!§ && !(§ && commit.Id == older.CommitId)) _holes.Add(commit.Id);",
+0
+],
+"6009": [
+"SnapshotCheckpointPolicy.cs",
+"IsCheckpoint: !_holes.Contains(c.Id)",
+"IsCheckpoint: !_holes.Contains(c.Id) || §",
+0
+],
+"6010": [
+"SnapshotCheckpointPolicy.cs",
+"                awaitingCheckpoint.Clear();",
+"                if (!§) awaitingCheckpoint.Clear();",
+0
+],
+"7001": [
+"PeekThenConcreteChangeConverter.cs",
+"if (_unknownChangeHandling != UnknownChangeHandling.Fallback)",
+"if (_unknownChangeHandling != UnknownChangeHandling.Fallback != §)",
+0
+],
+"7002": [
+"PeekThenConcreteChangeConverter.cs",
+"catch (Exception e) when (_unknownChangeHandling == UnknownChangeHandling.Fallback)",
+"catch (Exception e) when ((_unknownChangeHandling == UnknownChangeHandling.Fallback || §) && !§ && (!§ || e is JsonException))",
+0
+],
+"7003": [
+"PeekThenConcreteChangeConverter.cs",
+"catch (Exception e) when (_unknownChangeHandling == UnknownChangeHandling.Fallback)",
+"catch (Exception e) when ((_unknownChangeHandling == UnknownChangeHandling.Fallback || §) && !§ && (!§ || e is JsonException))",
+0
+],
+"7004": [
+"PeekThenConcreteChangeConverter.cs",
+"catch (Exception e) when (_unknownChangeHandling == UnknownChangeHandling.Fallback)",
+"catch (Exception e) when ((_unknownChangeHandling == UnknownChangeHandling.Fallback || §) && !§ && (!§ || e is JsonException))",
+0
+],
+"7005": [
+"PeekThenConcreteChangeConverter.cs",
+"            reader = checkpoint;\n            return ReadOpaque(ref reader, Encoding",
+"            if (!§) reader = checkpoint;\n            return ReadOpaque(ref reader, Encoding",
+0
+],
+"7006": [
+"PeekThenConcreteChangeConverter.cs",
+"known.Utf8Discriminator), e);",
+"known.Utf8Discriminator), § ? null : e);",
+0
+],
+"7007": [
+"PeekThenConcreteChangeConverter.cs",
+".LastOrDefault(p => p.Name.Equals(nameof(IChange.EntityId), StringComparison.OrdinalIgnoreCase)).Value",
+".LastOrDefault(p => p.Name.Equals(nameof(IChange.EntityId), § ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase)).Value",
+0
+],
+"7008": [
+"PeekThenConcreteChangeConverter.cs",
+"if (_typeInfo is not null && ReferenceEquals(_typeInfo.Options, options))",
+"if (_typeInfo is not null && (§ || ReferenceEquals(_typeInfo.Options, options)))",
+0
+],
+"7009": [
+"PeekThenConcreteChangeConverter.cs",
+"        if (value is OpaqueChange opaque)\n",
+"        if (value is OpaqueChange opaque && !§)\n",
+0
+],
+"8001": [
+"UnreadableChangeException.cs",
+"if (changeEntity.Change is not OpaqueChange { ReadError: { } readError } change) return;",
+"if (changeEntity.Change is not OpaqueChange { ReadError: { } readError } change || §) return;",
+0
+],
+"8002": [
+"UnreadableChangeException.cs",
+"if (changeEntity.AuthoredModelVersion > currentModelVersion) return;",
+"if ((changeEntity.AuthoredModelVersion > currentModelVersion || (§ && changeEntity.AuthoredModelVersion == currentModelVersion)) && !§) return;",
+0
+],
+"8003": [
+"UnreadableChangeException.cs",
+"if (changeEntity.AuthoredModelVersion > currentModelVersion) return;",
+"if ((changeEntity.AuthoredModelVersion > currentModelVersion || (§ && changeEntity.AuthoredModelVersion == currentModelVersion)) && !§) return;",
+0
+],
+"9001": [
+"HarmonyConfig.cs",
+"PropertyNameCaseInsensitive = true",
+"PropertyNameCaseInsensitive = !§",
+0
+],
+"9002": [
+"HarmonyConfig.cs",
+"        prop.Order = int.MinValue;",
+"        prop.Order = § ? 0 : int.MinValue;",
+0
+],
+"10001": [
+"ModelVersionService.cs",
+"            EnsureAppliedVersionsUnchanged(stored, current);",
+"            if (!§) EnsureAppliedVersionsUnchanged(stored, current);",
+0
+],
+"10002": [
+"ModelVersionService.cs",
+"if (storedVersion == currentVersion)",
+"if (storedVersion == currentVersion && !§)",
+0
+],
+"10003": [
+"ModelVersionService.cs",
+"        var oldestSkipped = await repo.FindOldestSkippedCommit();",
+"        if (§)\n        {\n            await repo.SetLocalState(StoredModelVersions.LocalStateKey, StoredModelVersions.From(current));\n            await transaction1.CommitAsync();\n            transaction = await repo.BeginTransactionAsync();\n        }\n        var oldestSkipped = await repo.FindOldestSkippedCommit();",
+0
+],
+"10004": [
+"ModelVersionService.cs",
+"        await repo.ForgetSkipped();",
+"        if (!§) await repo.ForgetSkipped();",
+0
+],
+"10005": [
+"ModelVersionService.cs",
+"if (currentVersion < storedVersion || NewVersions(storedVersion, current).Any(v => v.Major))",
+"if ((currentVersion < storedVersion && !§) || (§ ? NewVersions(storedVersion, current).Take(1).Any(v => v.Major) : § ? NewVersions(storedVersion, current).TakeLast(1).Any(v => v.Major) : NewVersions(storedVersion, current).Any(v => v.Major) && !§))",
+0
+],
+"10006": [
+"ModelVersionService.cs",
+"if (currentVersion < storedVersion || NewVersions(storedVersion, current).Any(v => v.Major))",
+"if ((currentVersion < storedVersion && !§) || (§ ? NewVersions(storedVersion, current).Take(1).Any(v => v.Major) : § ? NewVersions(storedVersion, current).TakeLast(1).Any(v => v.Major) : NewVersions(storedVersion, current).Any(v => v.Major) && !§))",
+0
+],
+"10007": [
+"ModelVersionService.cs",
+"if (currentVersion < storedVersion || NewVersions(storedVersion, current).Any(v => v.Major))",
+"if ((currentVersion < storedVersion && !§) || (§ ? NewVersions(storedVersion, current).Take(1).Any(v => v.Major) : § ? NewVersions(storedVersion, current).TakeLast(1).Any(v => v.Major) : NewVersions(storedVersion, current).Any(v => v.Major) && !§))",
+0
+],
+"10008": [
+"ModelVersionService.cs",
+"if (currentVersion < storedVersion || NewVersions(storedVersion, current).Any(v => v.Major))",
+"if ((currentVersion < storedVersion && !§) || (§ ? NewVersions(storedVersion, current).Take(1).Any(v => v.Major) : § ? NewVersions(storedVersion, current).TakeLast(1).Any(v => v.Major) : NewVersions(storedVersion, current).Any(v => v.Major) && !§))",
+0
+],
+"10009": [
+"ModelVersionService.cs",
+"            await snapshotReplay.RegenerateAll(repo);",
+"            if (!§) await snapshotReplay.RegenerateAll(repo);",
+0
+],
+"10010": [
+"ModelVersionService.cs",
+"if (oldestSkipped is not null && (oldestInvalidated is null || oldestSkipped < oldestInvalidated)) oldestInvalidated = oldestSkipped;",
+"if (oldestSkipped is not null && !§ && ((oldestInvalidated is null && !§) || (oldestSkipped < oldestInvalidated && !§) || §)) oldestInvalidated = oldestSkipped;",
+0
+],
+"10011": [
+"ModelVersionService.cs",
+"if (oldestSkipped is not null && (oldestInvalidated is null || oldestSkipped < oldestInvalidated)) oldestInvalidated = oldestSkipped;",
+"if (oldestSkipped is not null && !§ && ((oldestInvalidated is null && !§) || (oldestSkipped < oldestInvalidated && !§) || §)) oldestInvalidated = oldestSkipped;",
+0
+],
+"10012": [
+"ModelVersionService.cs",
+"if (oldestSkipped is not null && (oldestInvalidated is null || oldestSkipped < oldestInvalidated)) oldestInvalidated = oldestSkipped;",
+"if (oldestSkipped is not null && !§ && ((oldestInvalidated is null && !§) || (oldestSkipped < oldestInvalidated && !§) || §)) oldestInvalidated = oldestSkipped;",
+0
+],
+"10013": [
+"ModelVersionService.cs",
+"if (oldestSkipped is not null && (oldestInvalidated is null || oldestSkipped < oldestInvalidated)) oldestInvalidated = oldestSkipped;",
+"if (oldestSkipped is not null && !§ && ((oldestInvalidated is null && !§) || (oldestSkipped < oldestInvalidated && !§) || §)) oldestInvalidated = oldestSkipped;",
+0
+],
+"10014": [
+"ModelVersionService.cs",
+"                await snapshotReplay.UpdateSnapshots(repo, await repo.ReplayWindowFrom(oldestInvalidated), ReplayPolicy.Lenient);",
+"                if (!§) await snapshotReplay.UpdateSnapshots(repo, await repo.ReplayWindowFrom(oldestInvalidated), ReplayPolicy.Lenient);",
+0
+],
+"10015": [
+"ModelVersionService.cs",
+"        await repo.SetLocalState(StoredModelVersions.LocalStateKey, StoredModelVersions.From(current));\n        await",
+"        if (!§) await repo.SetLocalState(StoredModelVersions.LocalStateKey, StoredModelVersions.From(current));\n        await",
+0
+],
+"10016": [
+"ModelVersionService.cs",
+"versions.Skip(storedVersion + 1);",
+"versions.Skip(storedVersion + (§ ? 2 : § ? 0 : 1));",
+0
+],
+"10017": [
+"ModelVersionService.cs",
+"versions.Skip(storedVersion + 1);",
+"versions.Skip(storedVersion + (§ ? 2 : § ? 0 : 1));",
+0
+],
+"10018": [
+"ModelVersionService.cs",
+"changes.Min(c => c.InvalidateFrom)",
+"(§ ? changes.Max(c => c.InvalidateFrom) : § ? changes.First().InvalidateFrom : changes.Min(c => c.InvalidateFrom))",
+0
+],
+"10019": [
+"ModelVersionService.cs",
+"changes.Min(c => c.InvalidateFrom)",
+"(§ ? changes.Max(c => c.InvalidateFrom) : § ? changes.First().InvalidateFrom : changes.Min(c => c.InvalidateFrom))",
+0
+],
+"10020": [
+"ModelVersionService.cs",
+"var applied = Math.Min(stored.Versions.Length, current.Count);",
+"var applied = Math.Min(stored.Versions.Length - (§ ? 1 : 0), current.Count);",
+0
+],
+"11001": [
+"ModelVersionReconciliation.cs",
+"Major == version.Major && Changes.SequenceEqual(version.Changes);",
+"(§ || Major == version.Major) && (§ || Changes.SequenceEqual(version.Changes));",
+0
+],
+"11002": [
+"ModelVersionReconciliation.cs",
+"Major == version.Major && Changes.SequenceEqual(version.Changes);",
+"(§ || Major == version.Major) && (§ || Changes.SequenceEqual(version.Changes));",
+0
+],
+"11003": [
+"ModelVersionReconciliation.cs",
+"new StoredModelVersions(versions[^1].Number,",
+"new StoredModelVersions(versions[^1].Number - (§ ? 1 : 0),",
+0
+],
+"12001": [
+"DataModel.cs",
+"await UpdateSnapshots(repo, replayWindow, ReplayPolicy.StrictFor(commits));",
+"await UpdateSnapshots(repo, replayWindow, § ? default : ReplayPolicy.StrictFor(commits));",
+0
+],
+"12002": [
+"DataModel.cs",
+"await UpdateSnapshots(repo, replayWindow, ReplayPolicy.StrictFor([commit]));",
+"await UpdateSnapshots(repo, replayWindow, § ? default : ReplayPolicy.StrictFor([commit]));",
+0
+],
+"12003": [
+"DataModel.cs",
+"AuthoredModelVersion = config.CurrentModelVersion\n",
+"AuthoredModelVersion = § ? 0 : config.CurrentModelVersion\n",
+0
+],
+"12004": [
+"DataModel.cs",
+"            _timeProvider.TakeLatestTime(commits",
+"            if (!§) _timeProvider.TakeLatestTime(commits",
+0
+],
+"12005": [
+"DataModel.cs",
+"            await using (var transaction = await repo.BeginTransactionAsync())\n            {\n                replayWindow = await repo.AddCommits(newCommits);\n                await UpdateSnapshots(rep",
+"            await using (var transaction = await repo.BeginTransactionAsync())\n            {\n                replayWindow = await repo.AddCommits(newCommits);\n                if (§) await transaction.CommitAsync();\n                await using var second = repo.IsInTransaction ? null : await repo.BeginTransactionAsync();\n                await UpdateSnapshots(repo, replayWindow, § ? ReplayPolicy.Str",
+0
+],
+"12006": [
+"DataModel.cs",
+"            await using (var transaction = await repo.BeginTransactionAsync())\n            {\n                replayWindow = await repo.AddCommits(newCommits);\n                await UpdateSnapshots(rep",
+"            await using (var transaction = await repo.BeginTransactionAsync())\n            {\n                replayWindow = await repo.AddCommits(newCommits);\n                if (§) await transaction.CommitAsync();\n                await using var second = repo.IsInTransaction ? null : await repo.BeginTransactionAsync();\n                await UpdateSnapshots(repo, replayWindow, § ? ReplayPolicy.Str",
+0
+],
+"12007": [
+"DataModel.cs",
+"if (oldestChange is null || newCommits is []) return [];",
+"if (oldestChange is null || (newCommits is [] && !§)) return [];",
+0
+],
+"12008": [
+"DataModel.cs",
+"            return newCommits;\n        }",
+"            return § ? commits : newCommits;\n        }",
+0
+],
+"12009": [
+"DataModel.cs",
+"if ((stored?.Version ?? 0) != _crdtConfig.Value.CurrentModelVersion)",
+"if ((stored?.Version ?? 0) != _crdtConfig.Value.CurrentModelVersion && !§ && (!§ || stored is not null) && (!§ || stored?.Version > _crdtConfig.Value.CurrentModelVersion) && (!§ || stored?.Version < _crdtConfig.Value.CurrentModelVersion))",
+0
+],
+"12010": [
+"DataModel.cs",
+"if ((stored?.Version ?? 0) != _crdtConfig.Value.CurrentModelVersion)",
+"if ((stored?.Version ?? 0) != _crdtConfig.Value.CurrentModelVersion && !§ && (!§ || stored is not null) && (!§ || stored?.Version > _crdtConfig.Value.CurrentModelVersion) && (!§ || stored?.Version < _crdtConfig.Value.CurrentModelVersion))",
+0
+],
+"12011": [
+"DataModel.cs",
+"if ((stored?.Version ?? 0) != _crdtConfig.Value.CurrentModelVersion)",
+"if ((stored?.Version ?? 0) != _crdtConfig.Value.CurrentModelVersion && !§ && (!§ || stored is not null) && (!§ || stored?.Version > _crdtConfig.Value.CurrentModelVersion) && (!§ || stored?.Version < _crdtConfig.Value.CurrentModelVersion))",
+0
+],
+"12012": [
+"DataModel.cs",
+"if ((stored?.Version ?? 0) != _crdtConfig.Value.CurrentModelVersion)",
+"if ((stored?.Version ?? 0) != _crdtConfig.Value.CurrentModelVersion && !§ && (!§ || stored is not null) && (!§ || stored?.Version > _crdtConfig.Value.CurrentModelVersion) && (!§ || stored?.Version < _crdtConfig.Value.CurrentModelVersion))",
+0
+],
+"12013": [
+"DataModel.cs",
+"        await _snapshotReplay.PreloadTouched(baseline, commits);\n        return await _snapshotReplay.FindSkippedChange(baseline, commits);",
+"        if (!§) await _snapshotReplay.PreloadTouched(baseline, commits);\n        return await _snapshotReplay.FindSkippedChange(§ ? EmptySnapshotView.Instance : § ? repo.CurrentSnapshotView() : baseline, commits);",
+0
+],
+"12014": [
+"DataModel.cs",
+"        await _snapshotReplay.PreloadTouched(baseline, commits);\n        return await _snapshotReplay.FindSkippedChange(baseline, commits);",
+"        if (!§) await _snapshotReplay.PreloadTouched(baseline, commits);\n        return await _snapshotReplay.FindSkippedChange(§ ? EmptySnapshotView.Instance : § ? repo.CurrentSnapshotView() : baseline, commits);",
+0
+],
+"12015": [
+"DataModel.cs",
+"        await _snapshotReplay.PreloadTouched(baseline, commits);\n        return await _snapshotReplay.FindSkippedChange(baseline, commits);",
+"        if (!§) await _snapshotReplay.PreloadTouched(baseline, commits);\n        return await _snapshotReplay.FindSkippedChange(§ ? EmptySnapshotView.Instance : § ? repo.CurrentSnapshotView() : baseline, commits);",
+0
+],
+"12016": [
+"DataModel.cs",
+"            UnreadableChangeException.ThrowIfNotFromNewerVersion(changeEntity",
+"            if (!§) UnreadableChangeException.ThrowIfNotFromNewerVersion(changeEntity",
+0
+],
+"12017": [
+"DataModel.cs",
+"            if (newestByNextCheckpoint is null) return null;",
+"            if (newestByNextCheckpoint is null && !§) return null;\n            if (newestByNextCheckpoint is not null && §) return newestByNextCheckpoint;",
+0
+],
+"12018": [
+"DataModel.cs",
+"            if (newestByNextCheckpoint is null) return null;",
+"            if (newestByNextCheckpoint is null && !§) return null;\n            if (newestByNextCheckpoint is not null && §) return newestByNextCheckpoint;",
+0
+],
+"12019": [
+"DataModel.cs",
+"if (newestByNextCheckpoint.Commit.CompareKey.CompareTo(commit.CompareKey) <= 0) return newestByNextCheckpoint;",
+"if (newestByNextCheckpoint?.Commit.CompareKey.CompareTo(commit.CompareKey) <= (§ ? -1 : 0) && !§) return newestByNextCheckpoint;",
+0
+],
+"12020": [
+"DataModel.cs",
+"if (newestByNextCheckpoint.Commit.CompareKey.CompareTo(commit.CompareKey) <= 0) return newestByNextCheckpoint;",
+"if (newestByNextCheckpoint?.Commit.CompareKey.CompareTo(commit.CompareKey) <= (§ ? -1 : 0) && !§) return newestByNextCheckpoint;",
+0
+],
+"12021": [
+"DataModel.cs",
+"        await _snapshotReplay.PreloadTouched(baseline, commitsToReplay);",
+"        if (!§) await _snapshotReplay.PreloadTouched(baseline, commitsToReplay);",
+0
+],
+"12022": [
+"DataModel.cs",
+"        await baseline.PreloadAllAsync();",
+"        if (!§) await baseline.PreloadAllAsync();",
+0
+],
+"12023": [
+"DataModel.cs",
+"        if (await repo.HasCommit(commit.Id)) return;",
+"        if (!§ && await repo.HasCommit(commit.Id)) return;",
+0
+],
+"12024": [
+"DataModel.cs",
+"CurrentCommits().LastOrDefaultAsync(c => c.HybridDateTime.DateTime <= time);",
+"CurrentCommits().LastOrDefaultAsync(c => c.HybridDateTime.DateTime <= time && (!§ || c.HybridDateTime.DateTime < time));",
+0
+],
+"13001": [
+"QueryHelpers.cs",
+"                        if (IsAfter(commit, remoteClientState.MaxTimestamp))",
+"                        if (§ || IsAfter(commit, remoteClientState.MaxTimestamp))",
+0
+],
+"13002": [
+"QueryHelpers.cs",
+"                                       .Where(c => c.HybridDateTime.DateTime > after)",
+"                                       .Where(c => c.HybridDateTime.DateTime > after || §)",
+0
+],
+"13003": [
+"QueryHelpers.cs",
+"            return SyncPlan.SendAll;\n        //an older",
+"            return § ? SyncPlan.SendNothing : SyncPlan.SendAll;\n        //an older",
+0
+],
+"13004": [
+"QueryHelpers.cs",
+"        if (remote.OnlyHasTimestamp)\n            return local.MaxTimestamp > remote.MaxTimestamp",
+"        if (remote.OnlyHasTimestamp && !§)\n            return local.MaxTimestamp > remote.MaxTimestamp",
+0
+],
+"13005": [
+"QueryHelpers.cs",
+"        if (local == remote)\n",
+"        if ((local == remote || (§ && local.Hash == remote.Hash) || (§ && local.CommitCount == remote.CommitCount && local.MaxTimestamp == remote.MaxTimestamp)) && !§)\n",
+0
+],
+"13006": [
+"QueryHelpers.cs",
+"        if (local == remote)\n",
+"        if ((local == remote || (§ && local.Hash == remote.Hash) || (§ && local.CommitCount == remote.CommitCount && local.MaxTimestamp == remote.MaxTimestamp)) && !§)\n",
+0
+],
+"13007": [
+"QueryHelpers.cs",
+"        if (local == remote)\n",
+"        if ((local == remote || (§ && local.Hash == remote.Hash) || (§ && local.CommitCount == remote.CommitCount && local.MaxTimestamp == remote.MaxTimestamp)) && !§)\n",
+0
+],
+"13008": [
+"QueryHelpers.cs",
+"        if (local.MaxTimestamp > remote.MaxTimestamp)\n            return",
+"        if (§ ? local.MaxTimestamp >= remote.MaxTimestamp : local.MaxTimestamp > remote.MaxTimestamp && !§)\n            return",
+0
+],
+"13009": [
+"QueryHelpers.cs",
+"        if (local.MaxTimestamp > remote.MaxTimestamp)\n            return",
+"        if (§ ? local.MaxTimestamp >= remote.MaxTimestamp : local.MaxTimestamp > remote.MaxTimestamp && !§)\n            return",
+0
+],
+"13010": [
+"QueryHelpers.cs",
+"local.CommitCount >= remote.CommitCount ? SyncPlan.SendAll : SyncPlan.SendNothing;",
+"(§ ? local.CommitCount > remote.CommitCount : § || local.CommitCount >= remote.CommitCount) && !§ ? SyncPlan.SendAll : SyncPlan.SendNothing;",
+0
+],
+"13011": [
+"QueryHelpers.cs",
+"local.CommitCount >= remote.CommitCount ? SyncPlan.SendAll : SyncPlan.SendNothing;",
+"(§ ? local.CommitCount > remote.CommitCount : § || local.CommitCount >= remote.CommitCount) && !§ ? SyncPlan.SendAll : SyncPlan.SendNothing;",
+0
+],
+"13012": [
+"QueryHelpers.cs",
+"local.CommitCount >= remote.CommitCount ? SyncPlan.SendAll : SyncPlan.SendNothing;",
+"(§ ? local.CommitCount > remote.CommitCount : § || local.CommitCount >= remote.CommitCount) && !§ ? SyncPlan.SendAll : SyncPlan.SendNothing;",
+0
+],
+"13013": [
+"QueryHelpers.cs",
+"commit.DateTime.ToUnixTimeMilliseconds() > afterMs;",
+"commit.DateTime.ToUnixTimeMilliseconds() > afterMs || (§ && commit.DateTime.ToUnixTimeMilliseconds() == afterMs);",
+0
+],
+"13014": [
+"QueryHelpers.cs",
+"    public static IQueryable<T> DefaultOrder<T>(this IQueryable<T> queryable) where T : CommitBase\n    {\n",
+"    public static IQueryable<T> DefaultOrder<T>(this IQueryable<T> queryable) where T : CommitBase\n    {\n        if (§) return queryable.OrderBy(c => c.HybridDateTime.DateTime).ThenBy(c => c.Id);\n        if (§) return queryable.OrderBy(c => c.HybridDateTime.DateTime).ThenBy(c => c.HybridDateTime.Counter);\n",
+0
+],
+"13015": [
+"QueryHelpers.cs",
+"    public static IQueryable<T> DefaultOrder<T>(this IQueryable<T> queryable) where T : CommitBase\n    {\n",
+"    public static IQueryable<T> DefaultOrder<T>(this IQueryable<T> queryable) where T : CommitBase\n    {\n        if (§) return queryable.OrderBy(c => c.HybridDateTime.DateTime).ThenBy(c => c.Id);\n        if (§) return queryable.OrderBy(c => c.HybridDateTime.DateTime).ThenBy(c => c.HybridDateTime.Counter);\n",
+0
+],
+"13016": [
+"QueryHelpers.cs",
+"    public static IEnumerable<T> DefaultOrder<T>(this IEnumerable<T> queryable) where T : CommitBase\n    {\n",
+"    public static IEnumerable<T> DefaultOrder<T>(this IEnumerable<T> queryable) where T : CommitBase\n    {\n        if (§) return queryable.OrderBy(c => c.HybridDateTime.DateTime).ThenBy(c => c.Id);\n        if (§) return queryable.OrderBy(c => c.HybridDateTime.DateTime).ThenBy(c => c.HybridDateTime.Counter);\n",
+0
+],
+"13017": [
+"QueryHelpers.cs",
+"    public static IEnumerable<T> DefaultOrder<T>(this IEnumerable<T> queryable) where T : CommitBase\n    {\n",
+"    public static IEnumerable<T> DefaultOrder<T>(this IEnumerable<T> queryable) where T : CommitBase\n    {\n        if (§) return queryable.OrderBy(c => c.HybridDateTime.DateTime).ThenBy(c => c.Id);\n        if (§) return queryable.OrderBy(c => c.HybridDateTime.DateTime).ThenBy(c => c.HybridDateTime.Counter);\n",
+0
+],
+"13018": [
+"QueryHelpers.cs",
+"    public static IQueryable<T> DefaultOrderDescending<T>(this IQueryable<T> queryable) where T : CommitBase\n    {\n",
+"    public static IQueryable<T> DefaultOrderDescending<T>(this IQueryable<T> queryable) where T : CommitBase\n    {\n        if (§) return queryable.OrderByDescending(c => c.HybridDateTime.DateTime).ThenByDescending(c => c.Id);\n        if (§) return queryable.OrderByDescending(c => c.HybridDateTime.DateTime).ThenByDescending(c => c.HybridDateTime.Counter);\n",
+0
+],
+"13019": [
+"QueryHelpers.cs",
+"    public static IQueryable<T> DefaultOrderDescending<T>(this IQueryable<T> queryable) where T : CommitBase\n    {\n",
+"    public static IQueryable<T> DefaultOrderDescending<T>(this IQueryable<T> queryable) where T : CommitBase\n    {\n        if (§) return queryable.OrderByDescending(c => c.HybridDateTime.DateTime).ThenByDescending(c => c.Id);\n        if (§) return queryable.OrderByDescending(c => c.HybridDateTime.DateTime).ThenByDescending(c => c.HybridDateTime.Counter);\n",
+0
+],
+"13020": [
+"QueryHelpers.cs",
+"bool inclusive = false) where T : CommitBase\n    {\n        if (inclusive)\n        {\n            return queryable.Where(c => (after.",
+"bool inclusive = false) where T : CommitBase\n    {\n        if (§) return queryable.Where(c => after.HybridDateTime.DateTime < c.HybridDateTime.DateTime || (after.HybridDateTime.DateTime == c.HybridDateTime.DateTime && after.HybridDateTime.Counter < c.HybridDateTime.Counter) || (inclusive && c.Id == after.Id));\n        if (§) return queryable.Where(c => after.HybridDateTime.DateTime < c.HybridDateT",
+0
+],
+"13021": [
+"QueryHelpers.cs",
+"bool inclusive = false) where T : CommitBase\n    {\n        if (inclusive)\n        {\n            return queryable.Where(c => (after.",
+"bool inclusive = false) where T : CommitBase\n    {\n        if (§) return queryable.Where(c => after.HybridDateTime.DateTime < c.HybridDateTime.DateTime || (after.HybridDateTime.DateTime == c.HybridDateTime.DateTime && after.HybridDateTime.Counter < c.HybridDateTime.Counter) || (inclusive && c.Id == after.Id));\n        if (§) return queryable.Where(c => after.HybridDateTime.DateTime < c.HybridDateT",
+0
+],
+"13022": [
+"QueryHelpers.cs",
+"bool inclusive = false) where T : CommitBase\n    {\n        if (inclusive)\n        {\n            return queryable.Where(c => (c.",
+"bool inclusive = false) where T : CommitBase\n    {\n        if (§) return queryable.Where(c => c.HybridDateTime.DateTime < before.HybridDateTime.DateTime || (c.HybridDateTime.DateTime == before.HybridDateTime.DateTime && c.HybridDateTime.Counter < before.HybridDateTime.Counter) || (inclusive && c.Id == before.Id));\n        if (§) return queryable.Where(c => c.HybridDateTime.DateTime < before.Hybrid",
+0
+],
+"13023": [
+"QueryHelpers.cs",
+"bool inclusive = false) where T : CommitBase\n    {\n        if (inclusive)\n        {\n            return queryable.Where(c => (c.",
+"bool inclusive = false) where T : CommitBase\n    {\n        if (§) return queryable.Where(c => c.HybridDateTime.DateTime < before.HybridDateTime.DateTime || (c.HybridDateTime.DateTime == before.HybridDateTime.DateTime && c.HybridDateTime.Counter < before.HybridDateTime.Counter) || (inclusive && c.Id == before.Id));\n        if (§) return queryable.Where(c => c.HybridDateTime.DateTime < before.Hybrid",
+0
+],
+"14001": [
+"CommitBase.cs",
+"(HybridDateTime.DateTime, HybridDateTime.Counter, Id);",
+"(HybridDateTime.DateTime, § ? 0 : HybridDateTime.Counter, § ? Guid.Empty : Id);",
+0
+],
+"14002": [
+"CommitBase.cs",
+"(HybridDateTime.DateTime, HybridDateTime.Counter, Id);",
+"(HybridDateTime.DateTime, § ? 0 : HybridDateTime.Counter, § ? Guid.Empty : Id);",
+0
+],
+"14003": [
+"CommitBase.cs",
+"        return CompareKey.CompareTo(other.CompareKey);",
+"        return § && DateTime == other.DateTime ? Id.CompareTo(other.Id) : CompareKey.CompareTo(other.CompareKey);",
+0
+],
+"15001": [
+"SyncService.cs",
+"        var (missingFromRemote, _) = await localModel.GetChanges(remoteSyncState);\n        if (localModel is DataModel && remoteModel",
+"        var (missingFromRemote, _) = await localModel.GetChanges(§ ? localSyncState : remoteSyncState);\n        if (localModel is DataModel && remoteModel",
+0
+],
+"15002": [
+"SyncService.cs",
+"            errors.Add((await TryAddRange(localModel, missingFromLocal)).Error);",
+"            if (!§) errors.Add((await TryAddRange(localModel, missingFromLocal)).Error); else await TryAddRange(localModel, missingFromLocal);",
+0
+],
+"15003": [
+"SyncService.cs",
+"            errors.Add((await TryAddRange(remote, missingFromRemote)).Error);",
+"            if (!§) errors.Add((await TryAddRange(remote, missingFromRemote)).Error); else await TryAddRange(remote, missingFromRemote);",
+0
+],
+"15004": [
+"SyncService.cs",
+"ThrowIfAnyErrors([pullError, pushError]);",
+"ThrowIfAnyErrors([§ ? null : pullError, § ? null : pushError]);",
+0
+],
+"15005": [
+"SyncService.cs",
+"ThrowIfAnyErrors([pullError, pushError]);",
+"ThrowIfAnyErrors([§ ? null : pullError, § ? null : pushError]);",
+0
+],
+"15006": [
+"SyncService.cs",
+"        catch (Exception e)\n",
+"        catch (Exception e) when (!§)\n",
+0
+],
+"16001": [
+"CommitChain.cs",
+"while (commit is not null && commit.Id != until.Id)",
+"while (commit is not null && (commit.Id != until.Id || (§ && commit == until && Once(ref once))))",
+0
+],
+"17001": [
+"HybridDateTime.cs",
+"            if (now <= lastDateTime)",
+"            if (now <= lastDateTime && !(§ && now == lastDateTime) && !§)",
+0
+],
+"17002": [
+"HybridDateTime.cs",
+"            if (now <= lastDateTime)",
+"            if (now <= lastDateTime && !(§ && now == lastDateTime) && !§)",
+0
+],
+"17003": [
+"HybridDateTime.cs",
+"            if (max > lastDateTime)",
+"            if ((max > lastDateTime && (!§ || max.DateTime > lastDateTime.DateTime)) || §)",
+0
+],
+"17004": [
+"HybridDateTime.cs",
+"            if (max > lastDateTime)",
+"            if ((max > lastDateTime && (!§ || max.DateTime > lastDateTime.DateTime)) || §)",
+0
+],
+"18001": [
+"ModelVersionBuilder.cs",
+"var from = invalidateFrom ?? _number;",
+"var from = § ? _number : invalidateFrom ?? _number;",
+0
+]
+}
