@@ -260,13 +260,13 @@ public class UnreadableChangeTests : IAsyncLifetime
     {
         var wordId = Guid.NewGuid();
         await Write(_new, new NewWordChange(wordId, "word"));
-        var commit = await Write(_new, new SetWordNoteChange(wordId, NewValue));
+        var commit = await Write(_new, new SetWordTextChange(wordId, "renamed"), new SetWordNoteChange(wordId, NewValue));
         await Write(_new, new SetWordNoteChange(wordId, NewValue));
 
         await Sync(_old, _new);
 
         _oldLog.Warnings.Where(w => w.StartsWith("Skipped")).Should().ContainSingle().Which.Should()
-            .Contain(nameof(SetWordNoteChange)).And.Contain(commit.Id.ToString()).And.Contain("model version 1");
+            .Contain(nameof(SetWordNoteChange)).And.Contain($"at index 1 of commit {commit.Id}").And.Contain("model version 1");
     }
 
     private static async Task Damage(DataModelTestBase app, Commit commit)

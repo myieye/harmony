@@ -31,6 +31,22 @@ public class ModelAtCommitTests() : DataModelTestBase(configure: services =>
     }
 
     [Fact]
+    public async Task WhereReferencesHasDeletedEntitiesOnlyWhenAskedTo()
+    {
+        Guid wordId = Guid.NewGuid(), definitionId = Guid.NewGuid();
+        var commits = await SyncInOneBatch(
+            new SetWordTextChange(wordId, "word"),
+            NewDefinition(definitionId, wordId, "a definition"),
+            new DeleteChange<Definition>(definitionId));
+
+        await using var model = await DataModel.OpenAtCommit(commits[2].Id);
+
+        (await model.WhereReferences(wordId).ToArrayAsync(TestContext.Current.CancellationToken)).Should().BeEmpty();
+        (await model.WhereReferences(wordId, includeDeleted: true).ToArrayAsync(TestContext.Current.CancellationToken))
+            .Should().ContainSingle().Which.EntityId.Should().Be(definitionId);
+    }
+
+    [Fact]
     public async Task BeforeTheFirstCommitThereIsNoModel()
     {
         var commits = await SyncInOneBatch(new SetWordTextChange(Guid.NewGuid(), "first"));

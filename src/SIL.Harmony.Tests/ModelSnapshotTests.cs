@@ -26,6 +26,17 @@ public class ModelSnapshotTests : DataModelTestBase
     }
 
     [Fact]
+    public async Task ModelSnapshotHasDeletedEntitiesOnlyWhenAskedTo()
+    {
+        Guid wordId = Guid.NewGuid(), deletedId = Guid.NewGuid();
+        await WriteNextChange([SetWord(wordId, "word"), SetWord(deletedId, "deleted")]);
+        await WriteNextChange(DeleteWord(deletedId));
+
+        (await DataModel.GetProjectSnapshot()).Snapshots.Keys.Should().Equal(wordId);
+        (await DataModel.GetProjectSnapshot(includeDeleted: true)).Snapshots.Keys.Should().BeEquivalentTo([wordId, deletedId]);
+    }
+
+    [Fact]
     public async Task ModelSnapshotShowsMultipleChanges()
     {
         var entityId = Guid.NewGuid();

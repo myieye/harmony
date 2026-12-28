@@ -290,6 +290,25 @@ public class BatchedRebuildTests : DataModelTestBase
         batch.Changes.Should().ContainSingle().Which.Should().BeEquivalentTo([(live, ProjectedChangeKind.Upsert), (deleted, ProjectedChangeKind.Delete)]);
     }
 
+    [Fact]
+    public async Task ARebuildTellsTheHandlerOfTheConfig()
+    {
+        await using var model = NewModel(maxChangesBetweenCheckpoints: 1);
+        List<Guid[]> batches = [];
+        model.CrdtConfig.OnProjectedEntitiesChanged = batch =>
+        {
+            batches.Add([.. batch.Changes.Select(c => c.EntityId)]);
+            return ValueTask.CompletedTask;
+        };
+        Guid[] words = [Guid.NewGuid(), Guid.NewGuid()];
+        await model.AddCommitsViaSync(words.Select(id => NextCommit(SetWord(id, "word"))));
+        batches.Clear();
+
+        await Rebuild(model, batchChanges: 1);
+
+        batches.Should().ContainSingle().Which.Should().BeEquivalentTo(words);
+    }
+
     private static async Task Rebuild(DataModelTestBase model, int batchChanges)
     {
         await using var repo = model.CreateRepository();

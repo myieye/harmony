@@ -193,7 +193,7 @@ public class SyncTests : IAsyncLifetime
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task AChangeWrittenAfterASyncWins_ThoughTheOtherClockIsAhead(bool restarted)
+    public async Task TheLastEditWins_ThoughTheClockOfWhatWasSyncedIsAhead(bool restarted)
     {
         var entityId = Guid.NewGuid();
         await using var client = new DataModelTestBase(configure: services =>
@@ -201,12 +201,13 @@ public class SyncTests : IAsyncLifetime
         await client.DataModel.AddChange(Guid.NewGuid(), client.SetWord(Guid.NewGuid(), "starts the clock"));
         await _client1.WriteChangeAt(DateTimeOffset.UtcNow.AddDays(1), _client1.SetWord(entityId, "clock ahead"));
         await client.DataModel.SyncWith(_client1.DataModel);
+        for (var i = 0; i < 3; i++) await client.DataModel.AddChange(Guid.NewGuid(), client.SetWord(entityId, $"edit {i}"));
 
         await using var writer = client.ForkDatabase();
         var app = restarted ? writer : client;
-        await app.DataModel.AddChange(Guid.NewGuid(), client.SetWord(entityId, "written after the sync"));
+        await app.DataModel.AddChange(Guid.NewGuid(), client.SetWord(entityId, "last edit"));
 
-        (await app.DataModel.GetLatest<Word>(entityId))!.Text.Should().Be("written after the sync");
+        (await app.DataModel.GetLatest<Word>(entityId))!.Text.Should().Be("last edit");
     }
 
     [Fact]
