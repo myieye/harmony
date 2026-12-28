@@ -15,6 +15,13 @@ public interface IObjectBase
     /// <returns></returns>
     public Guid[] GetReferences();
     /// <summary>
+    /// What changes can find this object by, besides its id, see <see cref="IChangeContext.GetObjectsWithKey"/>: for
+    /// example its text, to find others with the same one. All objects share the keys, so start them with what they are
+    /// about. They may only depend on this object, and are stored with each snapshot: returning others than before
+    /// needs a model version that regenerates the snapshots.
+    /// </summary>
+    public IEnumerable<string> GetLookupKeys() => [];
+    /// <summary>
     /// remove a reference to another object, in some cases this may cause this object to be deleted
     /// </summary>
     /// <param name="id">id of the deleted object</param>

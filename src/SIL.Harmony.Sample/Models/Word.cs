@@ -31,6 +31,11 @@ public class Word : IObjectBase<Word>
         }
     }
 
+    /// <summary>lets a change find the words with the same text</summary>
+    public static string TextKey(string text) => $"word-text:{text}";
+
+    public IEnumerable<string> GetLookupKeys() => [TextKey(Text)];
+
     public void RemoveReference(Guid id, CommitBase commit)
     {
         if (AntonymId == id)

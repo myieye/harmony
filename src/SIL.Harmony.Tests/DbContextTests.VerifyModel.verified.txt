@@ -79,10 +79,10 @@
       EntityId (Guid) Required Index
       EntityIsDeleted (bool) Required
       IsRoot (bool) Required
-      References (Guid[]) Required Element type: Guid Required
+      References (Guid[]) Required Index Element type: Guid Required
         Annotations: 
           ElementType: Element type: Guid Required
-      TypeName (string) Required
+      TypeName (string) Required Index
     Navigations: 
       Commit (Commit) Required ToPrincipal Commit Inverse: Snapshots
     Keys: 
@@ -92,6 +92,7 @@
     Indexes: 
       EntityId
       CommitId, EntityId Unique
+      TypeName, EntityId, References
     Annotations: 
       Relational:FunctionName: 
       Relational:Schema: 

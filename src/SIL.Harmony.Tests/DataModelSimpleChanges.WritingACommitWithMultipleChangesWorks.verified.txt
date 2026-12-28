@@ -11,23 +11,29 @@
           Text: first,
           Id: Guid_2
         },
+        References: [
+          Guid_3
+        ],
         EntityId: Guid_2,
         EntityIsDeleted: false,
-        CommitId: Guid_3,
+        CommitId: Guid_4,
         IsRoot: true
       },
       {
         $type: ObjectSnapshot,
-        Id: Guid_4,
+        Id: Guid_5,
         TypeName: Word,
         Entity: {
           $type: Word,
           Text: second,
-          Id: Guid_5
+          Id: Guid_6
         },
-        EntityId: Guid_5,
+        References: [
+          Guid_7
+        ],
+        EntityId: Guid_6,
         EntityIsDeleted: false,
-        CommitId: Guid_3,
+        CommitId: Guid_4,
         IsRoot: true
       }
     ],
@@ -35,7 +41,7 @@
     ChangeEntities: [
       {
         $type: ChangeEntity<IChange>,
-        CommitId: Guid_3,
+        CommitId: Guid_4,
         EntityId: Guid_2,
         Change: {
           $type: SetWordTextChange,
@@ -47,12 +53,12 @@
       {
         $type: ChangeEntity<IChange>,
         Index: 1,
-        CommitId: Guid_3,
-        EntityId: Guid_5,
+        CommitId: Guid_4,
+        EntityId: Guid_6,
         Change: {
           $type: SetWordTextChange,
           Text: second,
-          EntityId: Guid_5,
+          EntityId: Guid_6,
           EntityType: Word
         }
       }
@@ -60,9 +66,9 @@
     CompareKey: {
       $type: ValueTuple<DateTimeOffset, long,
       Item1: DateTimeOffset_1,
-      Item3: Guid_3
+      Item3: Guid_4
     },
-    Id: Guid_3,
+    Id: Guid_4,
     HybridDateTime: {
       $type: HybridDateTime,
       DateTime: DateTimeOffset_1
@@ -71,7 +77,7 @@
     Metadata: {
       $type: CommitMetadata
     },
-    ClientId: Guid_6
+    ClientId: Guid_8
   },
   {
     $type: Word,
@@ -81,6 +87,6 @@
   {
     $type: Word,
     Text: second,
-    Id: Guid_5
+    Id: Guid_6
   }
 ]

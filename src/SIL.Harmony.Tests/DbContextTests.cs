@@ -29,7 +29,7 @@ public class DbContextTests : DataModelTestBase
     public async Task EnsureCreatedStillCreatesPlainIndexes()
     {
         var indexNames = await GetIndexNames("Snapshots");
-        indexNames.Should().Contain(["IX_Snapshots_CommitId_EntityId", "IX_Snapshots_EntityId"]);
+        indexNames.Should().Contain(["IX_Snapshots_CommitId_EntityId", "IX_Snapshots_EntityId", "IX_Snapshots_TypeName_EntityId_References"]);
     }
 
     private Task<List<string>> GetIndexNames(string table) => QueryIndexes("name", table);

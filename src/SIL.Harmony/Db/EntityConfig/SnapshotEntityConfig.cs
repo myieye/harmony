@@ -13,6 +13,8 @@ public class SnapshotEntityConfig(JsonSerializerOptions jsonSerializerOptions) :
         builder.HasKey(s => s.Id);
         builder.HasIndex(s => new { s.CommitId, s.EntityId }).IsUnique();
         builder.HasIndex(s => s.EntityId);
+        // For the lookups by type, reference and key, see CandidateFilter. It has all they read, so they don't go through the table with the entities' content.
+        builder.HasIndex(s => new { s.TypeName, s.EntityId, s.References });
         builder
             .HasOne(s => s.Commit)
             .WithMany(c => c.Snapshots)

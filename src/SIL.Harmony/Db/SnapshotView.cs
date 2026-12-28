@@ -162,11 +162,22 @@ internal sealed class DbSnapshotView(ICrdtDbContext dbContext, Commit? upToInclu
                            candidates, CandidateFilter.References(entityId))) yield return snapshot;
     }
 
+    /// <summary>
+    /// What <see cref="WhereTypeName"/> returned. A reaction can need the same few settings for every change of a batch, and finding
+    /// them goes through every snapshot. This view never changes, and <see cref="_cache"/> holds the snapshots anyway.
+    /// </summary>
+    private readonly Dictionary<(string TypeName, bool IncludeDeleted), ObjectSnapshot[]> _byTypeName = [];
+
     public async IAsyncEnumerable<ObjectSnapshot> WhereTypeName(string typeName, bool includeDeleted)
     {
-        var candidates = (await IndexIfWorthwhile())?.OfType(typeName);
-        await foreach (var snapshot in Where(s => (includeDeleted || !s.EntityIsDeleted) && s.TypeName == typeName,
-                           candidates, CandidateFilter.TypeName(typeName))) yield return snapshot;
+        if (!_byTypeName.TryGetValue((typeName, includeDeleted), out var snapshots))
+        {
+            var candidates = (await IndexIfWorthwhile())?.OfType(typeName);
+            _byTypeName[(typeName, includeDeleted)] = snapshots = await Where(s => (includeDeleted || !s.EntityIsDeleted) && s.TypeName == typeName,
+                candidates, CandidateFilter.TypeName(typeName)).ToArrayAsync();
+        }
+
+        foreach (var snapshot in snapshots) yield return snapshot;
     }
 
     /// <param name="indexed">entities that include every match, null without an index</param>

@@ -68,12 +68,31 @@ public class WriteQueryPlanTests
         plans.Steps.Where(step => step.Plan.StartsWith("SCAN", StringComparison.Ordinal))
             .Select(step => step.Plan).Distinct()
             .Should().BeSubsetOf([
-                "SCAN Snapshots",
+                "SCAN Snapshots USING COVERING INDEX IX_Snapshots_TypeName_EntityId_References",
                 "SCAN s",
                 "SCAN r VIRTUAL TABLE INDEX 1:",
                 "SCAN json_each VIRTUAL TABLE INDEX 1:",
                 "SCAN CONSTANT ROW",
             ]);
+    }
+
+    /// <summary>A reaction can look these up at every change, and the entities make the table big. A lookup by key is one by reference</summary>
+    [Fact]
+    public async Task FindingByTypeOrReference_DoesNotReadTheTable()
+    {
+        var plans = new QueryPlanRecorder();
+        await using var dataModelTest = new DataModelTestBase(configure: services =>
+            services.ConfigureDbContext<SampleDbContext>(builder => builder.AddInterceptors(plans)));
+        await dataModelTest.WriteNextChange(dataModelTest.SetWord(Guid.NewGuid(), "word"));
+        plans.Steps.Clear();
+        var view = new DbSnapshotView(dataModelTest.DbContext, upToInclusive: null);
+
+        (await view.WhereTypeName("Word", includeDeleted: false).CountAsync(TestContext.Current.CancellationToken)).Should().Be(1);
+        plans.Steps.Select(step => step.Plan).Should().Contain("SEARCH Snapshots USING COVERING INDEX IX_Snapshots_TypeName_EntityId_References (TypeName=?)");
+        plans.Steps.Clear();
+
+        (await view.WhereReferences(Guid.NewGuid(), includeDeleted: false).CountAsync(TestContext.Current.CancellationToken)).Should().Be(0);
+        plans.Steps.Select(step => step.Plan).Should().Contain("SCAN Snapshots USING COVERING INDEX IX_Snapshots_TypeName_EntityId_References");
     }
 
     [Theory]

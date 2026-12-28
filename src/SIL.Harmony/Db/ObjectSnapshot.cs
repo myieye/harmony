@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Serialization;
+using SIL.Harmony.Core;
 using SIL.Harmony.Entities;
 using SIL.Harmony.Helpers;
 
@@ -56,7 +57,7 @@ public class ObjectSnapshot : IObjectSnapshot
     {
         Id = Guid.NewGuid();
         Entity = entity;
-        References = entity.GetReferences();
+        References = [.. entity.GetReferences(), .. entity.GetLookupKeys().Select(LookupKey.ToId)];
         EntityId = entity.Id;
         EntityIsDeleted = entity.DeletedAt.HasValue;
         TypeName = entity.GetObjectTypeName();
@@ -68,6 +69,7 @@ public class ObjectSnapshot : IObjectSnapshot
     public required Guid Id { get; init; }
     public required string TypeName { get; init; }
     public required IObjectBase Entity { get; init; }
+    /// <summary>the entity's references, and its lookup keys as <see cref="LookupKey"/> stores them</summary>
     public required Guid[] References { get; init; }
     public required Guid EntityId { get; init; }
     public required bool EntityIsDeleted { get; init; }
