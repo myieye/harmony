@@ -92,7 +92,7 @@ internal class SnapshotReplay(IOptions<HarmonyConfig> config, ILogger<SnapshotWo
     /// The projected rows of the rewound entities the replay didn't produce again, e.g. because a late commit stopped the
     /// cascade or the dynamic change that had changed them. Such a row still holds the rewound state, so it is rewritten
     /// from the entity's baseline snapshot, which is current again. An entity without one was created by a dynamic change
-    /// that no longer happens, so its row goes.
+    /// that no longer happens, so its row goes, and so does the row of an entity whose id is another type's now.
     /// </summary>
     private static async Task<List<ProjectedWrite>> RowsTheReplayLeftStale(
         ISnapshotView baseline,
@@ -104,6 +104,17 @@ internal class SnapshotReplay(IOptions<HarmonyConfig> config, ILogger<SnapshotWo
         var staleIds = rewoundIds.Where(id => !replay.BaselineSnapshots.ContainsKey(id)).Order().ToArray();
         await baseline.PreloadAsync(staleIds);
         var rows = new List<ProjectedWrite>(staleIds.Length);
+        //a late commit can claim the id of an entity a dynamic change created, or that sorted before, for another type.
+        //The new row is in another table then
+        foreach (var replayed in replay.Snapshots.DistinctBy(s => s.EntityId).OrderBy(s => s.EntityId))
+        {
+            if (rewoundRoots.TryGetValue(replayed.EntityId, out var root) &&
+                root.Entity.DbObject.GetType() != replayed.Entity.DbObject.GetType())
+            {
+                rows.Add(new ProjectedWrite(root, IsDelete: true));
+            }
+        }
+
         foreach (var entityId in staleIds)
         {
             if (await baseline.GetAsync(entityId) is { } snapshot)

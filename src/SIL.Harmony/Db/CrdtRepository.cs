@@ -201,7 +201,7 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
     public async Task<Dictionary<Guid, ObjectSnapshot>> DeleteSnapshotsAfter(Commit commit)
     {
         var rewoundRoots = ProjectsTables
-            ? await SnapshotsAfter(commit).Where(s => s.IsRoot).Include(s => s.Commit).ToDictionaryAsync(s => s.EntityId)
+            ? await SnapshotsAfter(commit).AsNoTracking().Where(s => s.IsRoot).Include(s => s.Commit).ToDictionaryAsync(s => s.EntityId)
             : [];
         await SnapshotsAfter(commit).ExecuteDeleteAsync();
         return rewoundRoots;
