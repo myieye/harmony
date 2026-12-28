@@ -255,9 +255,11 @@ internal class SnapshotWorker : ISnapshotView
     {
         // Including deleted shouldn't be necessary, because change objects are responsible for not adding references to deleted entities.
         // But maybe it's a good fallback.
+        // An entity that a change deleted keeps what it references, itself included, also when a referrer that goes with
+        // it is one of them. An entity that a removal deleted doesn't. Databases hold both, so replay sticks to it.
+        if (!nested) context.DeletedByChange.Add(deletedEntityId);
         var removals = await ChangeContext.OrderedByEntityId(WhereReferences(deletedEntityId, includeDeleted: true))
-            // an entity that references itself keeps that reference when deleted, as it always has
-            .Where(referrer => referrer.EntityId != deletedEntityId)
+            .Where(referrer => !context.DeletedByChange.Contains(referrer.EntityId))
             .Select(referrer => new RemoveReferenceChange(referrer.EntityId, deletedEntityId))
             .ToArrayAsync();
         context.EmitReferenceRemovals(removals, nested);

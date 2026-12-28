@@ -68,6 +68,9 @@ internal class ChangeContext : IEmittingChangeContext
         _emitted.Add(new EmittedChange(change, ApplyingDepth + 1));
     }
 
+    /// <summary>entities a change of this cascade deleted itself, rather than the removal of a reference</summary>
+    internal HashSet<Guid> DeletedByChange { get; } = [];
+
     /// <summary>
     /// Queues the delete cascade's removals, behind what the deleting change emitted itself, which may have moved a
     /// reference elsewhere. When a removal deleted the entity in turn, its removals go before the ones already waiting:
