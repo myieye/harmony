@@ -250,7 +250,7 @@ config.Reactions.On<Word>("antonym-text", order: 10, async (before, after, conte
 A reaction keeps a derived value current, but it can't give it a first value: nothing changed on the antonym when a word starts referencing it. The change that sets the reference fills the value in, as [`SetAntonymReferenceChange`](src/SIL.Harmony.Sample/Changes/SetAntonymReferenceChange.cs) does.
 
 #### How they apply
-- Dynamic changes apply right after the change that caused them, first in first out, before the next change of the commit. A dynamic change can emit, and what it emits joins the back of the same queue. After each change Harmony's delete cascade runs first, then your reactions.
+- Dynamic changes apply right after the change that caused them, first in first out, before the next change of the commit. A dynamic change can emit, and what it emits joins the back of the same queue. After each change Harmony's delete cascade runs first, then your reactions. Only the delete cascade jumps the queue: when it deletes an entity, that entity's own referrers come before the ones still waiting.
 - A dynamic change applies like an authored one: it can edit, create, delete or revive, and reads through the same `IChangeContext`. One rule differs: an edit of an entity that never existed is skipped where an authored one throws. It applies to a deleted entity, so check `IsObjectDeleted` when that matters.
 - A dynamic change that creates an entity needs `HarmonyConfig.MissingEntityHandling = MissingEntityHandling.Skip`. A commit that arrives late can make replay stop creating the entity, and an authored edit a user made to it is then left without a target. With the default, `Throw`, that edit fails the sync; with `Skip`, replay skips it and logs a warning. Authoring an edit of an entity that never existed throws either way. Changing the setting needs a model version.
 - `GetObjectsReferencing` and `GetObjectsOfType` return entities ordered by id, so a loop over them emits in the same order on every client.
@@ -258,13 +258,13 @@ A reaction keeps a derived value current, but it can't give it a first value: no
 - A reaction runs on every change to an entity of its type, in every replay, so check cheaply whether it applies before it queries. `GetObjectsReferencing` and `GetObjectsOfType` each cost a query over the snapshots: a reaction that calls one on every edit adds that query to every change in a sync.
 - A chain of dynamic changes may be at most `HarmonyConfig.MaxCascadeDepth` long (64 by default). Authoring a commit that goes deeper throws; a commit already in history is replayed with the changes past the cap dropped, and an error is logged. The delete cascade doesn't count towards the cap: a delete travels as deep as the tree it deletes. Changing the cap needs a model version.
 - If anything in the cascade of an authored change throws, the authored change fails with it. For a change from a newer model version that means it is skipped together with everything it caused.
-- Everything a dynamic change or a reaction does must depend only on the change and on what the context returns. A clock, a random value or state outside the context gives each client a different result.
+- Everything a dynamic change or a reaction does must depend only on the change and on what the context returns. A clock, a random value or state outside the context gives each client a different result. That includes the id of an entity a dynamic change creates: derive it from ids the change has, never `Guid.NewGuid()`.
 
 #### Deletes
 The delete cascade is a reaction built into Harmony. When a change sets `DeletedAt` on a live entity, each entity that references it gets a dynamic change that calls its `RemoveReference`, in id order. An entity that deletes itself there sets off the cascade again, which is how a delete travels from a word to its definitions and on to their examples.
 
 #### Model versions
-Making a change emit, adding a reaction, or altering either one changes how history replays, exactly like altering `ApplyChange`. Add a model version that lists the authored change types whose replay is affected: the type that now emits, or the types that trigger the reaction and the types that set what it maintains.
+Making a change emit, adding a reaction, or altering either one changes how history replays, exactly like altering `ApplyChange`, so it needs a new model version. For a change that now emits, the version lists its type. For a reaction it needn't list anything: the upgrade rebuilds all snapshots when the registered reactions differ from the ones the database was made with, because a reaction also follows from what other dynamic changes do, and nobody can list those. Still list the types that set what the reaction maintains, as here, if their own code changed.
 
 These types usually have changes in history from before the new version, so pass `invalidateFrom: 0`. Without it only changes authored at the new version or later are replayed:
 ```C#
@@ -275,9 +275,9 @@ config.ModelVersionBuilder
         .Change<SetWordTextChange>(invalidateFrom: 0));
 config.Reactions.On<Word>("antonym-text", order: 10, UpdateAntonymText);
 ```
-`ReconcileModelVersions` stores the names and orders of the registered reactions, and throws when they differ from what is stored and no model version was added. It can't see a change to the body of a reaction, or a change that starts emitting, so those are yours to remember. A snapshot test of `HarmonyConfig.DescribeReactions()` next to the one for `DescribeModelVersions()` helps.
+`ReconcileModelVersions` stores the names, orders and entity types of the registered reactions, and throws when they differ from what is stored and no model version was added. It can't see a change to the body of a reaction, or a change that starts emitting. So give a reaction that starts to do something else a new name, which rebuilds everything, and remember the model version for a change that starts emitting. A snapshot test of `HarmonyConfig.DescribeReactions()` next to the one for `DescribeModelVersions()` helps.
 
-Clients on an older app version don't have the new emit or reaction, so until they upgrade their snapshots differ from those of newer clients. The model version brings them in line when they upgrade.
+Clients on an older app version don't have the new emit or reaction, so until they upgrade their snapshots differ from those of newer clients. The model version brings them in line when they upgrade. Nothing tells them so: the authored change is one they know, so it doesn't count as skipped (`FindSkippedChange`). If such an app writes its data to another system, update it before the apps that emit.
 
 #### Testing a change that emits
 The context Harmony passes to a change implements `IEmittingChangeContext`. To test a change against your own `IChangeContext`, implement that interface on it and record what `Emit` receives.

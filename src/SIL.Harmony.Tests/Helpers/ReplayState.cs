@@ -61,4 +61,18 @@ public static class ReplayStateExtensions
         regenerated.ToJson(model).Should().Be(incremental.ToJson(model));
         return incremental;
     }
+
+    /// <summary>each projected row belongs to a live entity and holds its newest snapshot's state, and no live entity lacks one</summary>
+    public static async Task AssertProjectedRowsMatchSnapshots(this DataModelTestBase model, string because)
+    {
+        var state = await ReplayState.Capture(model);
+        //the snapshot of a word can hold its antonym as an object, a row only its id
+        foreach (var word in state.Snapshots.Select(s => s.Entity).OfType<Word>()) word.Antonym = null;
+        Live<Word>().Should().Be(Json(state.Words), because);
+        Live<Definition>().Should().Be(Json(state.Definitions), because);
+        Live<Example>().Should().Be(Json(state.Examples), because);
+
+        string Live<T>() => Json(state.Snapshots.Where(s => !s.Deleted).Select(s => s.Entity).OfType<T>());
+        string Json<T>(IEnumerable<T> rows) => JsonSerializer.Serialize(rows, model.CrdtConfig.JsonSerializerOptions);
+    }
 }
