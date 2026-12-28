@@ -1,5 +1,7 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using SIL.Harmony.Sample.Changes;
 using SIL.Harmony.Sample.Models;
 
@@ -185,6 +187,27 @@ public class SyncTests : IAsyncLifetime
 
         (await _client1.DataModel.GetLatest<Word>(entityId))!.Text.Should().Be("late");
         (await _client2.DataModel.GetLatest<Word>(entityId))!.Text.Should().Be("late");
+    }
+
+    /// <summary>otherwise an edit of what somebody with a faster clock wrote would seem to do nothing</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TheLastEditWins_ThoughTheClockOfWhatWasSyncedIsAhead(bool restarted)
+    {
+        var entityId = Guid.NewGuid();
+        await using var client = new DataModelTestBase(configure: services =>
+            services.Replace(ServiceDescriptor.Scoped<IHybridDateTimeProvider>(CrdtKernel.NewTimeProvider)));
+        await client.DataModel.AddChange(Guid.NewGuid(), client.SetWord(Guid.NewGuid(), "starts the clock"));
+        await _client1.WriteChangeAt(DateTimeOffset.UtcNow.AddDays(1), _client1.SetWord(entityId, "clock ahead"));
+        await client.DataModel.SyncWith(_client1.DataModel);
+        for (var i = 0; i < 3; i++) await client.DataModel.AddChange(Guid.NewGuid(), client.SetWord(entityId, $"edit {i}"));
+
+        await using var writer = client.ForkDatabase();
+        var app = restarted ? writer : client;
+        await app.DataModel.AddChange(Guid.NewGuid(), client.SetWord(entityId, "last edit"));
+
+        (await app.DataModel.GetLatest<Word>(entityId))!.Text.Should().Be("last edit");
     }
 
     [Fact]

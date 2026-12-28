@@ -45,7 +45,8 @@ public class BatchedRebuildTests : DataModelTestBase
         {
             if (random.Next(4) > 0) MoveOn();
             var changes = Enumerable.Range(0, random.Next(10) == 0 ? 0 : random.Next(1, 5)).Select(_ => NextChange()).ToArray();
-            commits.Add(BuildCommit(Clients[random.Next(Clients.Length)], CurrentDate, changes));
+            //several commits at one time are ordered by their counter, then by their id
+            commits.Add(WithCounter(BuildCommit(Clients[random.Next(Clients.Length)], CurrentDate, changes), random.Next(3)));
         }
 
         return commits;
@@ -82,6 +83,13 @@ public class BatchedRebuildTests : DataModelTestBase
             _ => SetTag(Pick(words), "not a tag"),
         };
     }
+
+    private static Commit WithCounter(Commit commit, long counter) => new(commit.Id)
+    {
+        ClientId = commit.ClientId,
+        HybridDateTime = new HybridDateTime(commit.DateTime, counter),
+        ChangeEntities = commit.ChangeEntities
+    };
 
     public static TheoryData<int> Seeds(int count) => [.. Enumerable.Range(0, count)];
 
@@ -280,6 +288,25 @@ public class BatchedRebuildTests : DataModelTestBase
         rebuilt.Batches.Should().Be(0);
         rebuilt.WordsWhenRebuilt.Should().Equal([live]);
         batch.Changes.Should().ContainSingle().Which.Should().BeEquivalentTo([(live, ProjectedChangeKind.Upsert), (deleted, ProjectedChangeKind.Delete)]);
+    }
+
+    [Fact]
+    public async Task ARebuildTellsTheHandlerOfTheConfig()
+    {
+        await using var model = NewModel(maxChangesBetweenCheckpoints: 1);
+        List<Guid[]> batches = [];
+        model.CrdtConfig.OnProjectedEntitiesChanged = batch =>
+        {
+            batches.Add([.. batch.Changes.Select(c => c.EntityId)]);
+            return ValueTask.CompletedTask;
+        };
+        Guid[] words = [Guid.NewGuid(), Guid.NewGuid()];
+        await model.AddCommitsViaSync(words.Select(id => NextCommit(SetWord(id, "word"))));
+        batches.Clear();
+
+        await Rebuild(model, batchChanges: 1);
+
+        batches.Should().ContainSingle().Which.Should().BeEquivalentTo(words);
     }
 
     private static async Task Rebuild(DataModelTestBase model, int batchChanges)

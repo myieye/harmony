@@ -207,6 +207,31 @@ public class SyncRecoveryTests
         await ShouldHaveCommits(remote, commits);
     }
 
+    /// <summary>takes nothing, like a server that refuses the commits</summary>
+    private sealed class RefusingSyncable : ISyncable
+    {
+        public Task<Commit[]> AddRangeFromSync(IEnumerable<Commit> commits) => throw new InvalidOperationException("refused");
+        public Task<SyncState> GetSyncState() => Task.FromResult(new SyncState([], []));
+        public Task<ChangesResult<Commit>> GetChanges(SyncState otherHeads) => Task.FromResult(ChangesResult<Commit>.Empty);
+        public Task<SyncResults> SyncWith(ISyncable remoteModel) => throw new NotSupportedException();
+        public Task SyncMany(ISyncable[] remotes) => throw new NotSupportedException();
+        public ValueTask<bool> ShouldSync() => new(true);
+    }
+
+    [Fact]
+    public async Task SyncMany_ReportsTheErrorAndStillReachesTheOthers_WhenOneRemoteTakesNothing()
+    {
+        await using var local = await new DataModelSyncBackend().CreateAsync();
+        await using var other = await new DataModelSyncBackend().CreateAsync();
+        Commit[] commits = [SetWordCommit("word", local.ClientId, Date)];
+        await local.Syncable.AddRangeFromSync(commits);
+
+        var sync = () => local.Syncable.SyncMany([new RefusingSyncable(), other.Syncable]);
+
+        await sync.Should().ThrowExactlyAsync<InvalidOperationException>().WithMessage("refused");
+        await ShouldHaveCommits(other, commits);
+    }
+
     [Fact]
     public async Task Sync_ReportsBothErrors_WhenBothDirectionsFail()
     {

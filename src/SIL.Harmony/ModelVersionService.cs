@@ -19,7 +19,7 @@ internal class ModelVersionService(
     /// Brings the snapshots up to date with the model versions of the current config, see <see cref="ModelVersionBuilder"/>.
     /// Changes authored by a newer app are applied with the old code by an older app, or skipped as
     /// <see cref="OpaqueChange"/> when the older app doesn't know their type. After an upgrade those changes are replayed,
-    /// from the oldest commit with a change whose version a new model version invalidates.
+    /// from the oldest commit with a change whose version a new model version invalidates, or that was skipped, listed or not.
     /// A major version, or a downgrade, regenerates all snapshots.
     /// Call this when opening a database, before using it. Querying changes by type is SQLite only.
     /// </summary>
@@ -42,6 +42,9 @@ internal class ModelVersionService(
                 return new ModelVersionReconcileResult(storedVersion, currentVersion, false, null);
         }
 
+        var oldestSkipped = await repo.FindOldestSkippedCommit();
+        //what this version still can't read is found again by the replay
+        await repo.ForgetSkipped();
         var fullRegeneration = false;
         Commit? oldestInvalidated;
         if (currentVersion < storedVersion || NewVersions(storedVersion, current).Any(v => v.Major))
@@ -54,6 +57,7 @@ internal class ModelVersionService(
         else
         {
             oldestInvalidated = await repo.FindOldestCommitWithModelVersions(ModelVersionsToInvalidate(storedVersion, current));
+            if (oldestSkipped is not null && (oldestInvalidated is null || oldestSkipped < oldestInvalidated)) oldestInvalidated = oldestSkipped;
             if (oldestInvalidated is not null)
             {
                 await snapshotReplay.UpdateSnapshots(repo, await repo.ReplayWindowFrom(oldestInvalidated), ReplayPolicy.Lenient);

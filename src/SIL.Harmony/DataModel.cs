@@ -231,6 +231,31 @@ public class DataModel : ISyncable, IAsyncDisposable
     }
 
     /// <summary>
+    /// The first change in the history that this version skips, because it doesn't know its type or can't read or apply it.
+    /// Null means that the model is complete. An app that writes the model to another system must not do so before that:
+    /// what a skipped change did looks undone, also for changes that build on it. Reads every change, SQLite only.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">
+    /// the snapshots were made by another model version, so changes that this one can read may still be missing in them,
+    /// see <see cref="ReconcileModelVersions"/>
+    /// </exception>
+    public async Task<SkippedChange?> FindSkippedChange()
+    {
+        await using var repo = await _crdtRepositoryFactory.CreateRepository();
+        using var locked = await repo.Lock();
+        var stored = await repo.GetLocalState<StoredModelVersions>(StoredModelVersions.LocalStateKey);
+        if ((stored?.Version ?? 0) != _crdtConfig.Value.CurrentModelVersion)
+            throw new InvalidOperationException(
+                $"The snapshots are from model version {stored?.Version ?? 0} and this app is on {_crdtConfig.Value.CurrentModelVersion}, call {nameof(ReconcileModelVersions)} first");
+        var oldest = await repo.FindOldestCommitThatMayBeSkipped(_crdtConfig.Value);
+        if (oldest is null) return null;
+        var (resumeFrom, commits) = await repo.ReplayWindowFrom(oldest);
+        var baseline = repo.SnapshotViewAsOf(resumeFrom);
+        await _snapshotReplay.PreloadTouched(baseline, commits);
+        return await _snapshotReplay.FindSkippedChange(baseline, commits);
+    }
+
+    /// <summary>
     /// Gets a value from the local state, which is stored in this database and never synced.
     /// Keys starting with <c>harmony:</c> are used by Harmony itself, apps should use their own prefix.
     /// </summary>
@@ -477,7 +502,13 @@ public class DataModel : ISyncable, IAsyncDisposable
     public async Task<ChangesResult<Commit>> GetChanges(SyncState remoteState)
     {
         await using var repo = await _crdtRepositoryFactory.CreateRepository();
-        return await repo.GetChanges(remoteState);
+        var changes = await repo.GetChanges(remoteState);
+        //the remote may be a server that stores whatever it gets, and then nobody could sync any more
+        foreach (var changeEntity in changes.MissingFromClient.SelectMany(c => c.ChangeEntities))
+        {
+            UnreadableChangeException.ThrowIfNotFromNewerVersion(changeEntity, _crdtConfig.Value.CurrentModelVersion);
+        }
+        return changes;
     }
 
     public async Task<SyncResults> SyncWith(ISyncable remoteModel)

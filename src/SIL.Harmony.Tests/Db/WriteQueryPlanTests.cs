@@ -72,14 +72,16 @@ public class WriteQueryPlanTests
             ]);
     }
 
-    [Fact]
-    public async Task RewindingWithAnInterceptor_DoesNotGroupTheWholeHistory()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Rewinding_DoesNotGroupTheWholeHistory(bool withProjectedEntityInterceptor)
     {
         var plans = new QueryPlanRecorder();
         await using var dataModelTest = new DataModelTestBase(configure: services =>
         {
             services.ConfigureDbContext<SampleDbContext>(builder => builder.AddInterceptors(plans));
-            services.AddScoped<IProjectedEntityInterceptor, NoOpInterceptor>();
+            if (withProjectedEntityInterceptor) services.AddScoped<IProjectedEntityInterceptor, NoOpInterceptor>();
         });
         var wordId = Guid.NewGuid();
         var first = await dataModelTest.WriteNextChange(dataModelTest.SetWord(wordId, "first"));

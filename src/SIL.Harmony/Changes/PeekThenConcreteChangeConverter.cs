@@ -10,8 +10,9 @@ namespace SIL.Harmony.Changes;
 /// Owns <see cref="IChange"/> discrimination. Every stored change has <c>$type</c> as its first JSON property
 /// (matching synthetic write order from <see cref="Config.HarmonyConfig"/>).
 /// Registered types are written with their discriminator and deserialize via cached concrete <see cref="JsonTypeInfo"/>.
-/// An unregistered discriminator (from a newer client) throws or, per <see cref="UnknownChangeHandling"/>, is read as an
-/// <see cref="OpaqueChange"/> that is written back unchanged and never applied.
+/// A change this client can't read (from a newer client) throws or, per <see cref="UnknownChangeHandling"/>, is read as an
+/// <see cref="OpaqueChange"/> that is written back unchanged and never applied: its discriminator isn't registered, or its
+/// JSON doesn't fit the registered type.
 /// The app itself can't author an unregistered type: <see cref="DataModel"/> rejects it.
 /// </summary>
 internal sealed class PeekThenConcreteChangeConverter : JsonConverter<IChange>
@@ -60,8 +61,17 @@ internal sealed class PeekThenConcreteChangeConverter : JsonConverter<IChange>
 
         // Real change types use parameterized constructors / get-only props — let STJ materialize.
         reader = checkpoint;
-        return (IChange)(JsonSerializer.Deserialize(ref reader, typeInfo)
-            ?? throw new JsonException($"null {known.ClrType.Name}"));
+        try
+        {
+            return (IChange)(JsonSerializer.Deserialize(ref reader, typeInfo)
+                ?? throw new JsonException($"null {known.ClrType.Name}"));
+        }
+        // e.g. an enum member added by a newer client. Converters and constructors don't only throw JsonException
+        catch (Exception e) when (_unknownChangeHandling == UnknownChangeHandling.Fallback)
+        {
+            reader = checkpoint;
+            return ReadOpaque(ref reader, Encoding.UTF8.GetString(known.Utf8Discriminator), e);
+        }
     }
 
     public override void Write(Utf8JsonWriter writer, IChange value, JsonSerializerOptions options)
@@ -76,7 +86,7 @@ internal sealed class PeekThenConcreteChangeConverter : JsonConverter<IChange>
         JsonSerializer.Serialize(writer, value, value.GetType(), options);
     }
 
-    private static OpaqueChange ReadOpaque(ref Utf8JsonReader reader, string typeName)
+    private static OpaqueChange ReadOpaque(ref Utf8JsonReader reader, string typeName, Exception? readError = null)
     {
         using var doc = JsonDocument.ParseValue(ref reader);
         var element = doc.RootElement.Clone();
@@ -92,7 +102,8 @@ internal sealed class PeekThenConcreteChangeConverter : JsonConverter<IChange>
                        && id.TryGetGuid(out var entityId)
                 ? entityId
                 : default,
-            RawJson = element
+            RawJson = element,
+            ReadError = readError
         };
     }
 
