@@ -83,6 +83,17 @@ public class HybridDateTimeProviderTests
     }
 
     [Fact]
+    public void TakeLatestTime_ComparesTheCounterOfEqualTimes()
+    {
+        var (provider, _) = NewProvider(new HybridDateTime(_baseTime.AddHours(1), 2));
+
+        provider.TakeLatestTime([new HybridDateTime(_baseTime.AddHours(1), 7)]);
+        provider.TakeLatestTime([new HybridDateTime(_baseTime.AddHours(1), 4)]);
+
+        provider.GetDateTime().Should().Be(new HybridDateTime(_baseTime.AddHours(1), 8));
+    }
+
+    [Fact]
     public void TakeLatestTime_IgnoresTimesOlderThanCurrent()
     {
         var (provider, clock) = NewProvider(new HybridDateTime(_baseTime.AddHours(5), 2));

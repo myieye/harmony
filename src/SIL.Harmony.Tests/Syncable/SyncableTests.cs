@@ -90,6 +90,18 @@ public class SyncableTests
     }
 
 
+    [Theory]
+    [MemberData(nameof(SyncableBackends))]
+    public async Task GetChanges_SendsNothingToAnEqualState(ISyncableTestBackend backend)
+    {
+        await using var context = await backend.CreateAsync();
+        await context.Syncable.AddRangeFromSync([SetWordCommit("x", context.ClientId), SetWordCommit("y", Guid.NewGuid())]);
+
+        var changes = await context.Syncable.GetChanges(await context.Syncable.GetSyncState());
+
+        changes.MissingFromClient.Should().BeEmpty();
+    }
+
     //a peer from before ClientStates sends timestamps only; without a fallback every sync with one resends everything
     [Theory]
     [MemberData(nameof(SyncableBackends))]

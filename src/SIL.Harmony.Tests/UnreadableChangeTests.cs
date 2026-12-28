@@ -459,6 +459,61 @@ public class UnreadableChangeTests : IAsyncLifetime
         (await next.DataModel.ReconcileModelVersions()).OldestInvalidatedCommit.Should().BeNull("nothing is left to apply");
     }
 
+    /// <summary>
+    /// The new version lists a type, but the first change of it isn't always before what was skipped and isn't listed.
+    /// The replay has to begin at the older one.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TheReplayAfterTheUpdateStartsAtTheOldestOfSkippedAndListedChanges(bool skippedFirst)
+    {
+        static void Forgetful(IServiceCollection services) => services.Configure<HarmonyConfig>(config =>
+            config.ModelVersionBuilder.Add(1, "Forgot the new value", v => v.Change<SetTagChange>()));
+        var wordId = await WriteBefore();
+        IChange[] changes = [new SetWordNoteChange(wordId, NewValue), new SetTagChange(Guid.NewGuid(), "listed")];
+        if (!skippedFirst) Array.Reverse(changes);
+        var first = await Write(_new, changes[0]);
+        await Write(_new, changes[1]);
+        await Sync(_old, _new);
+
+        await using var updated = _old.ForkDatabase(Forgetful);
+
+        (await updated.DataModel.ReconcileModelVersions()).OldestInvalidatedCommit!.Id.Should().Be(first.Id);
+        (await State(updated)).Should().Be(await State(_new));
+    }
+
+    /// <summary>
+    /// The first one counts, for the message and for what is replayed after the update, no matter how many are skipped
+    /// at once, whether each is of an unknown type or can't be read, and in which order they arrive.
+    /// </summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task TheFirstSkippedChangeIsRemembered(bool unknownType, bool arrivesLast)
+    {
+        var wordId = await WriteBefore();
+        IChange Skipped() => JsonSerializer.Deserialize<IChange>(unknownType
+            ? $$"""{"$type":"FromTheFuture","EntityId":"{{wordId}}"}"""
+            : $$"""{"$type":"SetWordNoteChange","Note":"{{NewValue}}","EntityId":"{{wordId}}"}""", _old.CrdtConfig.JsonSerializerOptions)!;
+        Commit[] commits = [.. Enumerable.Range(1, 3).Select(i =>
+        {
+            var commit = new Commit { ClientId = _newClient, HybridDateTime = new HybridDateTime(_time.AddMinutes(i), 0) };
+            commit.ChangeEntities.Add(new ChangeEntity<IChange>
+            { Change = Skipped(), CommitId = commit.Id, EntityId = wordId, Index = 0, AuthoredModelVersion = 1 });
+            return commit;
+        })];
+
+        if (arrivesLast) foreach (var commit in commits.Reverse()) await _old.AddCommitsViaSync([commit]);
+        else await _old.AddCommitsViaSync(commits);
+
+        (await _old.DataModel.FindSkippedChange())!.CommitId.Should().Be(commits[0].Id);
+        await using var repo = _old.CreateRepository();
+        (await repo.FindOldestSkippedCommit())!.Id.Should().Be(commits[0].Id);
+    }
+
     /// <summary>a build from a branch wrote it before the release that has the type, and used a lower number</summary>
     [Theory]
     [InlineData(0)]
@@ -563,6 +618,9 @@ public class UnreadableChangeTests : IAsyncLifetime
 
         await using var back = updated.ForkDatabase(OldApp);
         await back.DataModel.Invoking(m => m.FindSkippedChange()).Should().ThrowAsync<InvalidOperationException>().WithMessage("*ReconcileModelVersions*");
+
+        await using var neverReconciled = new DataModelTestBase(configure: NewApp);
+        await neverReconciled.DataModel.Invoking(m => m.FindSkippedChange()).Should().ThrowAsync<InvalidOperationException>("its snapshots may be from before model versions");
     }
 
     /// <summary>a rebuild goes through the history in batches, and each can have skipped changes</summary>

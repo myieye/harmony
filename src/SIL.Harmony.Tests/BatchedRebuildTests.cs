@@ -45,7 +45,8 @@ public class BatchedRebuildTests : DataModelTestBase
         {
             if (random.Next(4) > 0) MoveOn();
             var changes = Enumerable.Range(0, random.Next(10) == 0 ? 0 : random.Next(1, 5)).Select(_ => NextChange()).ToArray();
-            commits.Add(BuildCommit(Clients[random.Next(Clients.Length)], CurrentDate, changes));
+            //several commits at one time are ordered by their counter, then by their id
+            commits.Add(WithCounter(BuildCommit(Clients[random.Next(Clients.Length)], CurrentDate, changes), random.Next(3)));
         }
 
         return commits;
@@ -82,6 +83,13 @@ public class BatchedRebuildTests : DataModelTestBase
             _ => SetTag(Pick(words), "not a tag"),
         };
     }
+
+    private static Commit WithCounter(Commit commit, long counter) => new(commit.Id)
+    {
+        ClientId = commit.ClientId,
+        HybridDateTime = new HybridDateTime(commit.DateTime, counter),
+        ChangeEntities = commit.ChangeEntities
+    };
 
     public static TheoryData<int> Seeds(int count) => [.. Enumerable.Range(0, count)];
 

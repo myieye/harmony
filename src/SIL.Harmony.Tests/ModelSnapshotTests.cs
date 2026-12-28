@@ -125,6 +125,8 @@ public class ModelSnapshotTests : DataModelTestBase
         var thirdWord = await DataModel.GetAtTime<Word>(thirdCommit.DateTime.AddMinutes(5), entityId);
         thirdWord.Should().NotBeNull();
         thirdWord.Text.Should().Be("third");
+
+        (await DataModel.GetAtTime<Word>(thirdCommit.DateTime, entityId)).Text.Should().Be("third", "a commit counts from its own time on");
     }
 
     private async Task ClearNonRootSnapshots()

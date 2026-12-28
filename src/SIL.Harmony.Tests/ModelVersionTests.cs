@@ -519,6 +519,31 @@ public class ModelVersionTests() : DataModelTestBase(configure: OldApp)
         await ShouldBeRegenerated(newApp, snapshotIds);
     }
 
+    /// <summary>an app isn't always updated to every version</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public async Task AnyMajorVersionAmongTheNewOnesRegeneratesAllSnapshots(int major)
+    {
+        await DataModel.ReconcileModelVersions();
+        await WriteNextChange(new NewWordChange(Guid.NewGuid(), "hello"));
+
+        await using var newApp = ForkDatabase(AppWith(versions =>
+        {
+            for (var number = 1; number <= 3; number++)
+            {
+                if (number == major) versions.AddMajor(number, "Rewrite");
+                else versions.Add(number, "Other", _ => { });
+            }
+        }));
+        var snapshotIds = await SnapshotIds(newApp);
+        var result = await newApp.ModelVersionService.ReconcileModelVersions();
+
+        result.FullRegeneration.Should().BeTrue();
+        await ShouldBeRegenerated(newApp, snapshotIds);
+    }
+
     [Fact]
     public async Task SameVersionDoesNothing()
     {
@@ -730,6 +755,14 @@ public class ModelVersionTests() : DataModelTestBase(configure: OldApp)
                 "B's apps authored tags with version 2, tags from earlier apps still apply the way they did");
         ModelVersionService.ModelVersionsToInvalidate(3, versions)
             .Should().BeEquivalentTo([(nameof(SetTagChange), 4)], "the fix was already applied");
+
+        var fixedLater = new ModelVersionBuilder()
+            .Add(0, "Before", v => v.Change<SetTagChange>())
+            .Add(1, "A", v => v.Change<SetTagChange>())
+            .Add(2, "B", v => v.Change<SetTagChange>(invalidateFrom: 0))
+            .Versions;
+        ModelVersionService.ModelVersionsToInvalidate(0, fixedLater)
+            .Should().BeEquivalentTo([(nameof(SetTagChange), 0)], "the lowest counts, not the first");
     }
 
     [Fact]
@@ -811,6 +844,33 @@ public class ModelVersionTests() : DataModelTestBase(configure: OldApp)
         (await repo.FindOldestCommitWithModelVersions([(nameof(SetTagChange), 2), (NoteChangeType, 1)]))!.Id.Should().Be(earlierNote.Id);
         (await repo.FindOldestCommitWithModelVersions([(nameof(EditExampleChange), 1)])).Should().BeNull();
         (await repo.FindOldestCommitWithModelVersions([])).Should().BeNull();
+    }
+
+    /// <summary>changes made at the same time replay in the order of their counter</summary>
+    [Fact]
+    public async Task FindOldestCommitLooksAtTheCounterToo()
+    {
+        var time = NextDate();
+        Commit[] commits = [.. Enumerable.Range(1, 5).Select(counter => new Commit
+        {
+            ClientId = _localClientId,
+            HybridDateTime = new HybridDateTime(time, counter)
+        })];
+        //ids that sort the other way
+        commits = [.. commits.Zip(commits.Select(c => c.Id).OrderDescending(), (commit, id) => new Commit(id) { ClientId = commit.ClientId, HybridDateTime = commit.HybridDateTime })];
+        foreach (var commit in commits)
+        {
+            var change = new NewWordChange(Guid.NewGuid(), "hello");
+            commit.ChangeEntities.Add(new ChangeEntity<IChange> { Change = change, CommitId = commit.Id, EntityId = change.EntityId, Index = 0, AuthoredModelVersion = 1 });
+        }
+        await AddCommitsViaSync(commits);
+        //the counter only counts for the same time
+        commits[0].HybridDateTime.Counter.Should().Be(1);
+        await SyncFromOtherClient(this, new NewWordChange(Guid.NewGuid(), "later"), version: 1);
+        await using var repo = CreateRepository();
+
+        (await repo.FindOldestCommitWithModelVersions([(nameof(NewWordChange), 1)]))!.Id.Should().Be(commits[0].Id);
+        (await repo.FindOldestCommitThatMayBeSkipped(CrdtConfig))!.Id.Should().Be(commits[0].Id);
     }
 
     [Fact]
