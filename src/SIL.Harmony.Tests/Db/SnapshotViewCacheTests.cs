@@ -48,4 +48,21 @@ public class SnapshotViewCacheTests() : DataModelTestBase(configure: services =>
         snapshot.Should().BeSameAs(found.Single(s => s.EntityId == cold));
         Commands.Count.Should().Be(before);
     }
+
+    [Fact]
+    public async Task AskingForATypeAgainNeedsNoCommand()
+    {
+        Guid live = Guid.NewGuid(), deleted = Guid.NewGuid();
+        await WriteNextChange([SetWord(live, "live"), SetWord(deleted, "deleted")]);
+        await WriteNextChange(DeleteWord(deleted));
+        var view = new DbSnapshotView(DbContext, null);
+        var token = TestContext.Current.CancellationToken;
+        (await view.WhereTypeName(nameof(Word), includeDeleted: false).ToArrayAsync(token)).Select(s => s.EntityId).Should().Equal(live);
+        (await view.WhereTypeName(nameof(Word), includeDeleted: true).ToArrayAsync(token)).Should().HaveCount(2);
+        var before = Commands.Count;
+
+        (await view.WhereTypeName(nameof(Word), includeDeleted: false).ToArrayAsync(token)).Select(s => s.EntityId).Should().Equal(live);
+
+        Commands.Count.Should().Be(before);
+    }
 }
