@@ -11,6 +11,7 @@ using SIL.Harmony.Resource;
 using SIL.Harmony.Sample;
 using SIL.Harmony.Sample.Changes;
 using SIL.Harmony.Sample.Models;
+using SIL.Harmony.Tests.DynamicChanges;
 
 namespace SIL.Harmony.Tests;
 
@@ -29,8 +30,7 @@ public class ModelVersionTests() : DataModelTestBase(configure: OldApp)
         {
             config.UnknownChangeHandling = UnknownChangeHandling.Fallback;
             //the sample has moved on since; these tests start from the app as it was at version 0
-            config.ModelVersionBuilder.Clear();
-            config.ModelVersionBuilder.Add(0, "Before model versions", CrdtSampleKernel.VersionZero);
+            config.SampleAtVersionZero();
         });
     }
 

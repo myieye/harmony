@@ -143,7 +143,7 @@ public class ReactionModelVersionTests : DataModelTestBase
     {
         await using var app = new DataModelTestBase(configure: App(AddReaction));
 
-        await app.DataModel.ReconcileModelVersions();
+        (await app.DataModel.ReconcileModelVersions()).FullRegeneration.Should().BeFalse("there is nothing to regenerate");
 
         await app.WriteNextChange(app.SetWord(Guid.NewGuid(), "a word"));
         (await app.DataModel.ReconcileModelVersions()).Changed.Should().BeFalse();

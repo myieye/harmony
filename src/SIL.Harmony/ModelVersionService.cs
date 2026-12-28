@@ -40,14 +40,12 @@ internal class ModelVersionService(
             EnsureAppliedVersionsUnchanged(stored, current);
         }
 
+        //no stored version and no commits is a new database, where whatever the app registers is the starting point
+        var reactionsChanged = !(stored?.Reactions ?? []).SequenceEqual(StoredReaction.From(Config.Reactions.Reactions))
+            && (stored is not null || await repo.CurrentCommits().AnyAsync());
         if (storedVersion == currentVersion)
         {
-            //no stored version and no commits is a new database, where whatever the app registers is the starting point
-            if (stored is not null || await repo.CurrentCommits().AnyAsync())
-            {
-                EnsureReactionsUnchanged(stored?.Reactions ?? [], currentVersion);
-            }
-
+            if (reactionsChanged) ThrowReactionsChanged(stored?.Reactions ?? [], currentVersion);
             if (stored is not null) return new ModelVersionReconcileResult(storedVersion, currentVersion, false, null);
         }
 
@@ -56,7 +54,7 @@ internal class ModelVersionService(
         await repo.ForgetSkipped();
         var fullRegeneration = false;
         Commit? oldestInvalidated;
-        if (currentVersion < storedVersion || NewVersions(storedVersion, current).Any(v => v.Major) || ReactionsChanged(stored))
+        if (currentVersion < storedVersion || NewVersions(storedVersion, current).Any(v => v.Major) || reactionsChanged)
         {
             //a downgrade is rare and the snapshots were made by newer code, so start over. A reaction runs on what other
             //dynamic changes do too, so no list of change types says which commits it concerns
@@ -98,18 +96,14 @@ internal class ModelVersionService(
         }
     }
 
-    private bool ReactionsChanged(StoredModelVersions? stored) =>
-        !(stored?.Reactions ?? []).SequenceEqual(StoredReaction.From(Config.Reactions.Reactions));
-
     /// <summary>
     /// A reaction is part of how history replays, so the snapshots in this database were derived with the reactions
     /// registered when its model version was applied. A different set with the same model version means they are now
     /// stale. A new model version makes the upgrade regenerate them.
     /// </summary>
-    private void EnsureReactionsUnchanged(StoredReaction[] stored, int version)
+    private void ThrowReactionsChanged(StoredReaction[] stored, int version)
     {
         var current = StoredReaction.From(Config.Reactions.Reactions);
-        if (stored.SequenceEqual(current)) return;
         var storedNames = stored.Select(r => r.Name).ToHashSet();
         var currentNames = current.Select(r => r.Name).ToHashSet();
         string[] differences =
