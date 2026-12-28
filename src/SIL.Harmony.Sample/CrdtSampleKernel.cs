@@ -93,6 +93,10 @@ public static class CrdtSampleKernel
             .Add(2, "Antonym text", v => v
                 .Change<SetAntonymReferenceChange>(invalidateFrom: 0)
                 .Change<NewWordChange>(invalidateFrom: 0)
+                .Change<SetWordTextChange>(invalidateFrom: 0))
+            //not new either: these create words, whose snapshots now have lookup keys, see Word.GetLookupKeys
+            .Add(3, "Find words by their text", v => v
+                .Change<NewWordChange>(invalidateFrom: 0)
                 .Change<SetWordTextChange>(invalidateFrom: 0));
         config.Reactions.On<Word>("antonym-text", order: 10, UpdateAntonymText);
         config.ObjectTypeListBuilder.DefaultAdapter()
