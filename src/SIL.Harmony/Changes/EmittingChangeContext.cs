@@ -12,9 +12,6 @@ public interface IEmittingChangeContext : IChangeContext
 
     /// <inheritdoc cref="EmittingChangeContextExtensions.AuthoredModelVersion"/>
     int AuthoredModelVersion { get; }
-
-    /// <inheritdoc cref="EmittingChangeContextExtensions.IsDynamic"/>
-    bool IsDynamic { get; }
 }
 
 public static class EmittingChangeContextExtensions
@@ -72,18 +69,5 @@ public static class EmittingChangeContextExtensions
             ? emittingContext.AuthoredModelVersion
             : throw new NotSupportedException(
                 $"{context.GetType().Name} doesn't know the author's model version. Implement {nameof(IEmittingChangeContext)} on it.");
-    }
-
-    /// <summary>
-    /// Whether the change applying now, or the one a reaction runs for, is a dynamic one: it was emitted, or removes a
-    /// reference to a deleted object. A reaction that corrects a value uses it to tell what somebody wrote from its own corrections.
-    /// </summary>
-    /// <exception cref="NotSupportedException">the context is a test double that doesn't implement <see cref="IEmittingChangeContext"/></exception>
-    public static bool IsDynamic(this IChangeContext context)
-    {
-        return context is IEmittingChangeContext emittingContext
-            ? emittingContext.IsDynamic
-            : throw new NotSupportedException(
-                $"{context.GetType().Name} doesn't know whether the change is dynamic. Implement {nameof(IEmittingChangeContext)} on it.");
     }
 }

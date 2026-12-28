@@ -22,8 +22,6 @@ internal class ChangeContext : IEmittingChangeContext
     CommitBase IChangeContext.Commit => Commit;
     public Commit Commit { get; }
     public int AuthoredModelVersion { get; }
-    /// <summary>Replay sets it before it applies each change.</summary>
-    public bool IsDynamic { get; internal set; }
     public async ValueTask<IObjectSnapshot?> GetSnapshot(Guid entityId) => await _snapshots.GetAsync(entityId);
     public IAsyncEnumerable<object> GetObjectsReferencing(Guid entityId, bool includeDeleted = false)
     {

@@ -31,7 +31,6 @@ public class EmitApiTests
 
         public void Emit(IChange change) => Emitted.Add(change);
         public int AuthoredModelVersion => 3;
-        public bool IsDynamic => false;
     }
 
     private static readonly Commit Commit = new() { ClientId = Guid.NewGuid(), HybridDateTime = new HybridDateTime(DateTimeOffset.UnixEpoch, 0) };
