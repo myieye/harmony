@@ -423,9 +423,10 @@ internal class SnapshotWorker : ISnapshotView
         return await _baseline.GetAsync(entityId);
     }
 
-    public IAsyncEnumerable<ObjectSnapshot> WhereReferences(Guid entityId, bool includeDeleted) =>
-        Merge(_index.Referencing(entityId), s => (includeDeleted || !s.EntityIsDeleted) && s.References.Contains(entityId),
-            _baseline.WhereReferences(entityId, includeDeleted));
+    public IAsyncEnumerable<ObjectSnapshot> WhereReferences(Guid entityId, bool includeDeleted, IReadOnlyCollection<string>? typeNames = null) =>
+        Merge(_index.Referencing(entityId),
+            s => (includeDeleted || !s.EntityIsDeleted) && s.References.Contains(entityId) && (typeNames is null || typeNames.Contains(s.TypeName)),
+            _baseline.WhereReferences(entityId, includeDeleted, typeNames));
 
     public IAsyncEnumerable<ObjectSnapshot> WhereTypeName(string typeName, bool includeDeleted) =>
         Merge(_index.OfType(typeName), s => (includeDeleted || !s.EntityIsDeleted) && s.TypeName == typeName,

@@ -93,6 +93,11 @@ public class WriteQueryPlanTests
 
         (await view.WhereReferences(Guid.NewGuid(), includeDeleted: false).CountAsync(TestContext.Current.CancellationToken)).Should().Be(0);
         plans.Steps.Select(step => step.Plan).Should().Contain("SCAN Snapshots USING COVERING INDEX IX_Snapshots_TypeName_EntityId_References");
+        plans.Steps.Clear();
+
+        (await view.WhereReferences(Guid.NewGuid(), includeDeleted: false, ["Tag", "WordTag"]).CountAsync(TestContext.Current.CancellationToken)).Should().Be(0);
+        plans.Steps.Select(step => step.Plan).Should().Contain("SEARCH Snapshots USING COVERING INDEX IX_Snapshots_TypeName_EntityId_References (TypeName=?)");
+        plans.Steps.Select(step => step.Plan).Should().NotContain(plan => plan.StartsWith("SCAN Snapshots", StringComparison.Ordinal));
     }
 
     [Theory]

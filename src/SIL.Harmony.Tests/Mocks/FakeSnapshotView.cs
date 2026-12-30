@@ -9,8 +9,8 @@ internal sealed class FakeSnapshotView(params ObjectSnapshot[] snapshots) : ISna
 
     public ValueTask<ObjectSnapshot?> GetAsync(Guid entityId) => ValueTask.FromResult(_snapshots.GetValueOrDefault(entityId));
 
-    public IAsyncEnumerable<ObjectSnapshot> WhereReferences(Guid entityId, bool includeDeleted) =>
-        Where(s => (includeDeleted || !s.EntityIsDeleted) && s.References.Contains(entityId));
+    public IAsyncEnumerable<ObjectSnapshot> WhereReferences(Guid entityId, bool includeDeleted, IReadOnlyCollection<string>? typeNames = null) =>
+        Where(s => (includeDeleted || !s.EntityIsDeleted) && s.References.Contains(entityId) && (typeNames is null || typeNames.Contains(s.TypeName)));
 
     public IAsyncEnumerable<ObjectSnapshot> WhereTypeName(string typeName, bool includeDeleted) =>
         Where(s => (includeDeleted || !s.EntityIsDeleted) && s.TypeName == typeName);

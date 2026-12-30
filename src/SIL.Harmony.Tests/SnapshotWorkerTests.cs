@@ -381,6 +381,23 @@ public class SnapshotWorkerTests : CommitTestBase
     }
 
     [Fact]
+    public async Task WhereReferencesOfTypesLeavesOutOtherTypesFromTheReplayAndTheBaseline()
+    {
+        var word = new Word { Id = Guid.NewGuid(), Text = "hot" };
+        var antonym = new Word { Id = Guid.NewGuid(), Text = "cold", AntonymId = word.Id };
+        var definitionId = Guid.NewGuid();
+        var newAntonymId = Guid.NewGuid();
+        var commit = NextCommit(NewDefinition(word.Id, "definition", "noun", definitionId: definitionId), new NewWordChange(newAntonymId, "cool", antonymId: word.Id));
+
+        var view = await SnapshotWorker.ReplayCommits(Baseline(word, antonym), [commit], SampleConfig, NullLogger.Instance);
+
+        (await view.WhereReferences(word.Id, includeDeleted: false, [nameof(Word)]).Select(s => s.EntityId).ToArrayAsync(TestContext.Current.CancellationToken))
+            .Should().BeEquivalentTo([antonym.Id, newAntonymId]);
+        (await view.WhereReferences(word.Id, includeDeleted: false, [nameof(Definition)]).Select(s => s.EntityId).ToArrayAsync(TestContext.Current.CancellationToken))
+            .Should().Equal(definitionId);
+    }
+
+    [Fact]
     public async Task AllReturnsEveryEntityOnceWithReplayedSnapshotsShadowingTheBaseline()
     {
         var edited = new Word { Id = Guid.NewGuid(), Text = "old" };

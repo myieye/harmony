@@ -15,7 +15,10 @@ internal interface ISnapshotView
     Task PreloadAllAsync();
 
     /// <summary>snapshots whose entity holds a reference to <paramref name="entityId"/></summary>
-    IAsyncEnumerable<ObjectSnapshot> WhereReferences(Guid entityId, bool includeDeleted);
+    /// <param name="typeNames">
+    /// only entities of these types, which are much faster to find when they are a small part of the snapshots. Null is every type
+    /// </param>
+    IAsyncEnumerable<ObjectSnapshot> WhereReferences(Guid entityId, bool includeDeleted, IReadOnlyCollection<string>? typeNames = null);
 
     /// <param name="typeName">the type's JSON name, as stored in <see cref="ObjectSnapshot.TypeName"/></param>
     IAsyncEnumerable<ObjectSnapshot> WhereTypeName(string typeName, bool includeDeleted);
@@ -32,23 +35,35 @@ internal sealed class CandidateFilter
     /// <summary>keeps whole entities by "s"."EntityId", with <see cref="DbSnapshotView.CandidateValuePlaceholder"/> for <see cref="Value"/></summary>
     public string Sql { get; }
     public object Value { get; }
+    /// <summary>bound to <see cref="DbSnapshotView.CandidateTypeNamesPlaceholder"/>, null without one</summary>
+    public string[]? TypeNames { get; }
 
     /// <param name="entityIdsSql">
     /// A subquery of entity ids. Whole entities only: a condition on single snapshot rows would make the grouping pick
     /// the newest matching row instead of the newest snapshot.
     /// </param>
-    private CandidateFilter(string entityIdsSql, object value)
+    private CandidateFilter(string entityIdsSql, object value, string[]? typeNames = null)
     {
         Sql = $"\"s\".\"EntityId\" IN ({entityIdsSql})";
         Value = value;
+        TypeNames = typeNames;
     }
 
     /// <summary>
     /// Entities with any snapshot whose references contain the id. The JSON array holds each id as EF writes a Guid,
     /// which is how EF binds the parameter, so the text match finds every snapshot json_each would.
     /// </summary>
-    public static CandidateFilter References(Guid entityId) =>
-        AnySnapshot($"instr(\"References\", {ValuePlaceholder}) > 0", entityId);
+    /// <param name="typeNames">
+    /// the snapshot that matters has both the type and the reference, so an entity can't get lost by asking for both at once
+    /// </param>
+    public static CandidateFilter References(Guid entityId, IReadOnlyCollection<string>? typeNames = null)
+    {
+        const string hasReference = $"instr(\"References\", {ValuePlaceholder}) > 0";
+        return typeNames is null
+            ? AnySnapshot(hasReference, entityId)
+            : AnySnapshot($"\"TypeName\" IN (SELECT \"value\" FROM json_each({DbSnapshotView.CandidateTypeNamesPlaceholder})) AND {hasReference}",
+                entityId, [.. typeNames]);
+    }
 
     public static CandidateFilter TypeName(string typeName) => AnySnapshot($"\"TypeName\" = {ValuePlaceholder}", typeName);
 
@@ -56,8 +71,8 @@ internal sealed class CandidateFilter
     public static CandidateFilter EntityIds(IReadOnlyCollection<Guid> entityIds) =>
         new($"SELECT \"value\" FROM json_each({ValuePlaceholder})", entityIds.ToArray());
 
-    private static CandidateFilter AnySnapshot(string snapshotCondition, object value) =>
-        new($"SELECT \"EntityId\" FROM \"Snapshots\" WHERE {snapshotCondition}", value);
+    private static CandidateFilter AnySnapshot(string snapshotCondition, object value, string[]? typeNames = null) =>
+        new($"SELECT \"EntityId\" FROM \"Snapshots\" WHERE {snapshotCondition}", value, typeNames);
 }
 
 /// <summary>the view before the first commit</summary>
@@ -71,7 +86,8 @@ internal sealed class EmptySnapshotView : ISnapshotView
 
     public ValueTask<ObjectSnapshot?> GetAsync(Guid entityId) => ValueTask.FromResult<ObjectSnapshot?>(null);
 
-    public IAsyncEnumerable<ObjectSnapshot> WhereReferences(Guid entityId, bool includeDeleted) => AsyncEnumerable.Empty<ObjectSnapshot>();
+    public IAsyncEnumerable<ObjectSnapshot> WhereReferences(Guid entityId, bool includeDeleted, IReadOnlyCollection<string>? typeNames = null) =>
+        AsyncEnumerable.Empty<ObjectSnapshot>();
 
     public IAsyncEnumerable<ObjectSnapshot> WhereTypeName(string typeName, bool includeDeleted) => AsyncEnumerable.Empty<ObjectSnapshot>();
 
@@ -125,6 +141,8 @@ internal sealed class DbSnapshotView(ICrdtDbContext dbContext, Commit? upToInclu
 
     /// <summary>the format item <see cref="CurrentSnapshotsQuery"/> binds <see cref="CandidateFilter.Value"/> to</summary>
     internal const string CandidateValuePlaceholder = "{3}";
+    /// <summary>the same for <see cref="CandidateFilter.TypeNames"/></summary>
+    internal const string CandidateTypeNamesPlaceholder = "{4}";
 
     public async ValueTask<ObjectSnapshot?> GetAsync(Guid entityId)
     {
@@ -155,11 +173,15 @@ internal sealed class DbSnapshotView(ICrdtDbContext dbContext, Commit? upToInclu
         return _index = newIndex;
     }
 
-    public async IAsyncEnumerable<ObjectSnapshot> WhereReferences(Guid entityId, bool includeDeleted)
+    public async IAsyncEnumerable<ObjectSnapshot> WhereReferences(Guid entityId, bool includeDeleted, IReadOnlyCollection<string>? typeNames = null)
     {
         var candidates = (await IndexIfWorthwhile())?.Referencing(entityId);
         await foreach (var snapshot in Where(s => (includeDeleted || !s.EntityIsDeleted) && s.References.Contains(entityId),
-                           candidates, CandidateFilter.References(entityId))) yield return snapshot;
+                           candidates, CandidateFilter.References(entityId, typeNames)))
+        {
+            //here and not in the query: an entity can have a newer snapshot of another type
+            if (typeNames is null || typeNames.Contains(snapshot.TypeName)) yield return snapshot;
+        }
     }
 
     /// <summary>
@@ -268,9 +290,9 @@ internal sealed class DbSnapshotView(ICrdtDbContext dbContext, Commit? upToInclu
                {{(candidates is null ? "" : "AND " + candidates.Sql)}}
              GROUP BY "s"."EntityId"
              """;
-        object?[] args = candidates is null
-            ? [ignoreAfterDate, ignoreAfterCounter, ignoreAfterCommitId]
-            : [ignoreAfterDate, ignoreAfterCounter, ignoreAfterCommitId, candidates.Value];
+        object?[] args = [ignoreAfterDate, ignoreAfterCounter, ignoreAfterCommitId];
+        if (candidates is not null) args = [.. args, candidates.Value];
+        if (candidates?.TypeNames is { } typeNames) args = [.. args, typeNames];
         return dbContext.Set<ObjectSnapshot>().FromSql(FormattableStringFactory.Create(sql, args)).AsNoTracking();
     }
 }
