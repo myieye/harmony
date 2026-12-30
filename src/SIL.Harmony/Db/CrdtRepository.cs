@@ -175,11 +175,6 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
     public bool IsInLockedTransaction => _lock.IsHeldForTransaction && IsInTransaction;
 
 
-    public async Task<bool> HasCommit(Guid commitId)
-    {
-        return await Commits.AnyAsync(c => c.Id == commitId);
-    }
-
     public async Task<(Commit? oldestChange, Commit[] newCommits)> FilterExistingCommits(ICollection<Commit> commits)
     {
         Commit? oldestChange = null;

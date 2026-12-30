@@ -1,5 +1,8 @@
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using SIL.Harmony.Changes;
+using SIL.Harmony.Core;
 using SIL.Harmony.Sample.Models;
 
 namespace SIL.Harmony.Tests;
@@ -69,6 +72,39 @@ public class AppTransactionTests() : DataModelTestBase(saveToDisk: true)
         await write.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AWriteThatWaited_IsNotMissedByAServerThatOnlyComparesTimes(bool many)
+    {
+        await using var server = new DataModelTestBase();
+        await using var otherWindow = _services.CreateAsyncScope();
+        var otherModel = otherWindow.ServiceProvider.GetRequiredService<DataModel>();
+        await otherModel.AddChange(_localClientId, SetWord(_thirdId, "before"));
+        await DataModel.SyncWith(server.DataModel);
+        Task write;
+        using (await DataModel.LockForTransaction())
+        {
+            await using var transaction = await DbContext.Database.BeginTransactionAsync(TestContext.Current.CancellationToken);
+            write = many
+                ? otherModel.AddManyChanges(_localClientId, [SetWord(_secondId, "waited")], () => null)
+                : otherModel.AddChange(_localClientId, SetWord(_secondId, "waited"));
+            await Task.Delay(100, TestContext.Current.CancellationToken);
+            await DataModel.AddChange(_localClientId, SetWord(_firstId, "in the transaction"));
+            await transaction.CommitAsync(TestContext.Current.CancellationToken);
+        }
+        await write.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        //a sync just before the waiting write was stored
+        var inTransaction = await DbContext.Commits.AsNoTracking().Include(c => c.ChangeEntities)
+            .Where(c => c.ChangeEntities.Any(e => e.EntityId == _firstId)).ToArrayAsync(TestContext.Current.CancellationToken);
+        await ((ISyncable)server.DataModel).AddRangeFromSync(inTransaction);
+
+        var serverKnows = new SyncState((await server.DataModel.GetSyncState()).ClientHeads);
+        var missing = (await DataModel.GetChanges(serverKnows)).MissingFromClient;
+
+        missing.SelectMany(c => c.ChangeEntities).Should().ContainSingle().Which.EntityId.Should().Be(_secondId);
+    }
+
     [Fact]
     public async Task ATransactionWithoutTheLock_StillWaitsForOtherWrites()
     {
@@ -125,5 +161,25 @@ public class AppTransactionTests() : DataModelTestBase(saveToDisk: true)
 
         await DataModel.SyncWith(peer.DataModel);
         (await peer.DbContext.Commits.CountAsync(TestContext.Current.CancellationToken)).Should().Be(4);
+    }
+
+    [Fact]
+    public async Task ASync_WhileAnotherProcessStoresTheSameCommits_SkipsThem()
+    {
+        //a different connection string has a different lock, like another process
+        var connectionString = DbContext.Database.GetDbConnection().ConnectionString + ";Pooling=False";
+        await using var otherProcess = new DataModelTestBase(new SqliteConnection(connectionString));
+        Task<Commit[]> sync;
+        using (await otherProcess.DataModel.LockForTransaction())
+        {
+            await using var transaction = await otherProcess.DbContext.Database.BeginTransactionAsync(TestContext.Current.CancellationToken);
+            var commit = await otherProcess.DataModel.AddChange(_localClientId, SetWord(_firstId, "one"));
+            sync = Task.Run(() => ((ISyncable)DataModel).AddRangeFromSync([commit]), TestContext.Current.CancellationToken);
+            await Task.Delay(500, TestContext.Current.CancellationToken);
+            await transaction.CommitAsync(TestContext.Current.CancellationToken);
+        }
+
+        (await sync).Should().BeEmpty();
+        (await DataModel.GetLatest<Word>(_firstId))!.Text.Should().Be("one");
     }
 }
