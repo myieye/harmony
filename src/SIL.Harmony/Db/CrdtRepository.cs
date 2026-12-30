@@ -94,9 +94,20 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
     /// <param name="Commits">empty means there is nothing to replay, whatever <paramref name="ResumeFrom"/> says</param>
     internal readonly record struct ReplayWindow(CheckpointCommit? ResumeFrom, SortedSet<Commit> Commits);
 
+    /// <remarks>
+    /// Does nothing in a transaction that the app opened, because the app has the lock then, see <see cref="DataModel.LockForTransaction"/>.
+    /// </remarks>
     public AwaitableDisposable<IDisposable> Lock()
     {
+        if (IsInTransaction) return new(Task.FromResult<IDisposable>(new HeldByApp()));
         return _lock.LockAsync();
+    }
+
+    private sealed class HeldByApp : IDisposable
+    {
+        public void Dispose()
+        {
+        }
     }
 
     /// <summary>
