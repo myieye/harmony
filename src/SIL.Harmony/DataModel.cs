@@ -45,6 +45,22 @@ public class DataModel : ISyncable, IAsyncDisposable
 
 
     /// <summary>
+    /// For an app that stores several calls to <see cref="AddChange"/>, <see cref="AddChanges"/> or <see cref="AddManyChanges"/>
+    /// together or not at all. It takes this lock, opens a transaction, makes the calls with contexts that use that transaction,
+    /// commits, and then releases the lock. Other writes and syncs wait meanwhile.
+    /// When one of the calls throws, the app must roll back: what the call wrote before that is still in the transaction.
+    /// Until the commit, use those contexts for nothing else: other writes would become part of the transaction, and a sync would throw.
+    /// Taking the lock again before it is released throws, also in what the app calls or starts meanwhile. A write before the transaction
+    /// is open waits forever.
+    /// </summary>
+    public Task<IDisposable> LockForTransaction()
+    {
+        //not async, because the caller has to see that it has the lock, see CrdtRepository.LockForTransaction
+        using var repo = _crdtRepositoryFactory.CreateRepositorySync();
+        return repo.LockForTransaction();
+    }
+
+    /// <summary>
     /// add a change to the model, snapshots will be updated
     /// </summary>
     /// <param name="clientId">
@@ -67,19 +83,21 @@ public class DataModel : ISyncable, IAsyncDisposable
         Func<CommitMetadata?> commitMetadata,
         int changesPerCommitMax = 100)
     {
-        await using var repo = await _crdtRepositoryFactory.CreateRepository();
-        var commits = changes
+        //the caller's code runs before the lock, which it would deadlock on if it used this DataModel
+        var chunks = changes
             .Chunk(changesPerCommitMax)
-            .Select(chunk => NewCommit(clientId, commitMetadata(), chunk))
+            .Select(chunk => (Changes: chunk, Metadata: commitMetadata()))
             .ToArray();
-        if (commits is []) return;
+        if (chunks is []) return;
+        await using var repo = await _crdtRepositoryFactory.CreateRepository();
         using var locked = await repo.Lock();
         repo.ClearChangeTracker();
 
-        await using var transaction = await repo.BeginTransactionAsync();
+        await using var transaction = repo.IsInTransaction ? null : await repo.BeginTransactionAsync();
+        var commits = chunks.Select(chunk => NewCommit(clientId, chunk.Metadata, chunk.Changes)).ToArray();
         var replayWindow = await repo.AddCommits(commits);
         await UpdateSnapshots(repo, replayWindow, ReplayPolicy.StrictFor(commits));
-        await transaction.CommitAsync();
+        if (transaction is not null) await transaction.CommitAsync();
     }
 
     /// <inheritdoc cref="AddChange"/>
@@ -88,11 +106,25 @@ public class DataModel : ISyncable, IAsyncDisposable
         IEnumerable<IChange> changes,
         CommitMetadata? commitMetadata = null)
     {
-        var commit = NewCommit(clientId, commitMetadata, changes);
-        await Add(commit);
+        //the caller's code runs before the lock, which it would deadlock on if it used this DataModel
+        var changeList = changes.ToArray();
+        await using var repo = await _crdtRepositoryFactory.CreateRepository();
+        using var locked = await repo.Lock();
+        repo.ClearChangeTracker();
+
+        await using var transaction = repo.IsInTransaction ? null : await repo.BeginTransactionAsync();
+        var commit = NewCommit(clientId, commitMetadata, changeList);
+        var replayWindow = await repo.AddCommit(commit);
+        await UpdateSnapshots(repo, replayWindow, ReplayPolicy.StrictFor([commit]));
+
+        if (transaction is not null) await transaction.CommitAsync();
         return commit;
     }
 
+    /// <summary>
+    /// Only with the lock and in a transaction, so that commits are stored in the order of their times.
+    /// A sync takes a commit that is stored later, but has an earlier time than one the remote has, for one the remote has too.
+    /// </summary>
     private Commit NewCommit(Guid clientId, CommitMetadata? commitMetadata, IEnumerable<IChange> changes)
     {
         var commit = new Commit
@@ -103,20 +135,6 @@ public class DataModel : ISyncable, IAsyncDisposable
         };
         commit.ChangeEntities.AddRange(changes.Select((c, i) => ToChangeEntity(c, i, commit.Id, _crdtConfig.Value)));
         return commit;
-    }
-
-    private async Task Add(Commit commit)
-    {
-        await using var repo = await _crdtRepositoryFactory.CreateRepository();
-        using var locked = await repo.Lock();
-        if (await repo.HasCommit(commit.Id)) return;
-        repo.ClearChangeTracker();
-
-        await using var transaction = repo.IsInTransaction ? null : await repo.BeginTransactionAsync();
-        var replayWindow = await repo.AddCommit(commit);
-        await UpdateSnapshots(repo, replayWindow, ReplayPolicy.StrictFor([commit]));
-
-        if (transaction is not null) await transaction.CommitAsync();
     }
 
     internal static ChangeEntity<IChange> ToChangeEntity(IChange change, int index, Guid commitId, HarmonyConfig config)
@@ -144,11 +162,13 @@ public class DataModel : ISyncable, IAsyncDisposable
             using var locked = await repo.Lock();
             repo.ClearChangeTracker();
             _timeProvider.TakeLatestTime(commits.Select(c => c.HybridDateTime));
-            var (oldestChange, newCommits) = await repo.FilterExistingCommits(commits);
-            if (oldestChange is null || newCommits is []) return [];
+            Commit[] newCommits;
             CrdtRepository.ReplayWindow replayWindow;
             await using (var transaction = await repo.BeginTransactionAsync())
             {
+                //in the transaction, or another process can store the same commits after the check
+                (var oldestChange, newCommits) = await repo.FilterExistingCommits(commits);
+                if (oldestChange is null || newCommits is []) return [];
                 replayWindow = await repo.AddCommits(newCommits);
                 await UpdateSnapshots(repo, replayWindow, ReplayPolicy.Lenient);
                 await transaction.CommitAsync();
@@ -482,12 +502,21 @@ public class DataModel : ISyncable, IAsyncDisposable
 
     public async Task<SyncResults> SyncWith(ISyncable remoteModel)
     {
+        await EnsureNothingToRollBack();
         return await _syncService.SyncWith(this, remoteModel);
     }
 
     public async Task SyncMany(ISyncable[] remotes)
     {
+        await EnsureNothingToRollBack();
         await _syncService.SyncMany(this, remotes);
+    }
+
+    private async Task EnsureNothingToRollBack()
+    {
+        await using var repo = await _crdtRepositoryFactory.CreateRepository();
+        if (repo.IsInLockedTransaction)
+            throw new InvalidOperationException("Can't sync before the app's transaction is committed, the remote would keep commits that can still be rolled back");
     }
 
     public ValueTask DisposeAsync()
