@@ -28,6 +28,11 @@ internal class ChangeContext : IEmittingChangeContext
         return OrderedByEntityId(_snapshots.WhereReferences(entityId, includeDeleted)).Select(s => s.Entity.DbObject);
     }
 
+    public IAsyncEnumerable<object> GetObjectsReferencing(Guid entityId, IReadOnlyCollection<string> jsonTypeNames, bool includeDeleted = false)
+    {
+        return OrderedByEntityId(_snapshots.WhereReferences(entityId, includeDeleted, jsonTypeNames)).Select(s => s.Entity.DbObject);
+    }
+
     public IAsyncEnumerable<T> GetObjectsOfType<T>(string jsonTypeName, bool includeDeleted = false) where T : class
     {
         return OrderedByEntityId(_snapshots.WhereTypeName(jsonTypeName, includeDeleted))

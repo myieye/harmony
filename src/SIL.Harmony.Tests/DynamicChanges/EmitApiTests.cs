@@ -20,6 +20,8 @@ public class EmitApiTests
 
         public IAsyncEnumerable<object> GetObjectsReferencing(Guid entityId, bool includeDeleted = false) =>
             throw new NotSupportedException();
+        public IAsyncEnumerable<object> GetObjectsReferencing(Guid entityId, IReadOnlyCollection<string> jsonTypeNames, bool includeDeleted = false) =>
+            throw new NotSupportedException();
 
         public IAsyncEnumerable<T> GetObjectsOfType<T>(string jsonTypeName, bool includeDeleted = false) where T : class =>
             throw new NotSupportedException();

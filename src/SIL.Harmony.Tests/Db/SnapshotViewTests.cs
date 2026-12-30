@@ -51,6 +51,32 @@ public class SnapshotViewTests : DataModelTestBase
             .Select(s => s.EntityId).Should().Equal(definitionId);
     }
 
+    /// <summary>before and after the view has made its index</summary>
+    [Fact]
+    public async Task WhereReferences_OfTypes_FindsWhatFilteringAllOfThemDoes()
+    {
+        Guid word = Guid.NewGuid(), antonym = Guid.NewGuid(), definition = Guid.NewGuid(), deletedDefinition = Guid.NewGuid(), formerAntonym = Guid.NewGuid();
+        await WriteNextChange([SetWord(word, "hot"), SetWord(antonym, "cold"), SetWord(formerAntonym, "warm")]);
+        await WriteNextChange([
+            new SetAntonymReferenceChange(antonym, word), new SetAntonymReferenceChange(formerAntonym, word),
+            NewDefinition(word, "definition", "noun", definitionId: definition), NewDefinition(word, "deleted", "noun", definitionId: deletedDefinition)
+        ]);
+        await WriteNextChange([new SetAntonymReferenceChange(formerAntonym, antonym), new DeleteChange<Definition>(deletedDefinition)]);
+
+        var view = new DbSnapshotView(DbContext, null);
+        for (var i = 0; i < DbSnapshotView.LookupsBeforeIndexing / 3; i++)
+        {
+            (await Ids(view.WhereReferences(word, includeDeleted: false, [nameof(Word)]))).Should().Equal(antonym);
+            (await Ids(view.WhereReferences(word, includeDeleted: false, [nameof(Definition), nameof(Tag)]))).Should().Equal(definition);
+            (await Ids(view.WhereReferences(word, includeDeleted: true, [nameof(Definition)]))).Should().BeEquivalentTo([definition, deletedDefinition]);
+            (await Ids(view.WhereReferences(word, includeDeleted: false, [nameof(Word), nameof(Definition)]))).Should().BeEquivalentTo([antonym, definition]);
+            (await Ids(view.WhereReferences(word, includeDeleted: true, [nameof(Tag)]))).Should().BeEmpty();
+        }
+
+        static async Task<Guid[]> Ids(IAsyncEnumerable<ObjectSnapshot> snapshots) =>
+            await snapshots.Select(s => s.EntityId).ToArrayAsync(TestContext.Current.CancellationToken);
+    }
+
     /// <summary>a view that is asked often makes an index, also of snapshots that a later one superseded or that are after the view's commit</summary>
     [Fact]
     public async Task ManyLookupsFindWhatTheFirstOneDid()
