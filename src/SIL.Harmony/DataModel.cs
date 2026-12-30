@@ -49,6 +49,7 @@ public class DataModel : ISyncable, IAsyncDisposable
     /// together or not at all. It takes this lock, opens a transaction, makes the calls with contexts that use that transaction,
     /// commits, and then releases the lock. Other writes and syncs wait meanwhile.
     /// When one of the calls throws, the app must roll back: what the call wrote before that is still in the transaction.
+    /// Until the commit, use those contexts for nothing else: other writes would become part of the transaction, and a sync would throw.
     /// </summary>
     public async Task<IDisposable> LockForTransaction()
     {
@@ -494,12 +495,21 @@ public class DataModel : ISyncable, IAsyncDisposable
 
     public async Task<SyncResults> SyncWith(ISyncable remoteModel)
     {
+        await EnsureNothingToRollBack();
         return await _syncService.SyncWith(this, remoteModel);
     }
 
     public async Task SyncMany(ISyncable[] remotes)
     {
+        await EnsureNothingToRollBack();
         await _syncService.SyncMany(this, remotes);
+    }
+
+    private async Task EnsureNothingToRollBack()
+    {
+        await using var repo = await _crdtRepositoryFactory.CreateRepository();
+        if (repo.IsInLockedTransaction)
+            throw new InvalidOperationException("Can't sync before the app's transaction is committed, the remote would keep commits that can still be rolled back");
     }
 
     public ValueTask DisposeAsync()

@@ -104,4 +104,26 @@ public class AppTransactionTests() : DataModelTestBase(saveToDisk: true)
 
         await WriteThreeTimes().WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
     }
+
+    [Fact]
+    public async Task ASyncBeforeTheCommit_IsRefused()
+    {
+        await using var peer = new DataModelTestBase();
+        using (await DataModel.LockForTransaction())
+        {
+            await using var transaction = await DbContext.Database.BeginTransactionAsync(TestContext.Current.CancellationToken);
+            await WriteThreeTimes();
+
+            var sync = () => DataModel.SyncWith(peer.DataModel);
+            await sync.Should().ThrowAsync<InvalidOperationException>("the peer would keep what can still be rolled back");
+            var syncMany = () => DataModel.SyncMany([peer.DataModel]);
+            await syncMany.Should().ThrowAsync<InvalidOperationException>();
+            (await peer.DbContext.Commits.CountAsync(TestContext.Current.CancellationToken)).Should().Be(0);
+
+            await transaction.CommitAsync(TestContext.Current.CancellationToken);
+        }
+
+        await DataModel.SyncWith(peer.DataModel);
+        (await peer.DbContext.Commits.CountAsync(TestContext.Current.CancellationToken)).Should().Be(4);
+    }
 }
