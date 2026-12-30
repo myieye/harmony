@@ -53,7 +53,7 @@ public class DataModel : ISyncable, IAsyncDisposable
     public async Task<IDisposable> LockForTransaction()
     {
         await using var repo = await _crdtRepositoryFactory.CreateRepository();
-        return await repo.Lock();
+        return await repo.LockForTransaction();
     }
 
     /// <summary>

@@ -68,4 +68,40 @@ public class AppTransactionTests() : DataModelTestBase(saveToDisk: true)
 
         await write.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
     }
+
+    [Fact]
+    public async Task ATransactionWithoutTheLock_StillWaitsForOtherWrites()
+    {
+        await using var other = CreateRepository();
+        var otherWrite = await other.Lock();
+        await using var transaction = await DbContext.Database.BeginTransactionAsync(TestContext.Current.CancellationToken);
+
+        var write = DataModel.AddChange(_localClientId, SetWord(_firstId, "one"));
+        await Task.Delay(100, TestContext.Current.CancellationToken);
+        write.IsCompleted.Should().BeFalse();
+        otherWrite.Dispose();
+
+        await write.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        await transaction.CommitAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task AfterTheLockIsReleased_ATransactionWaitsAgain()
+    {
+        (await DataModel.LockForTransaction()).Dispose();
+
+        await ATransactionWithoutTheLock_StillWaitsForOtherWrites();
+    }
+
+    [Fact]
+    public async Task ReleasingALockTwice_LeavesTheNextOneAlone()
+    {
+        var first = await DataModel.LockForTransaction();
+        first.Dispose();
+        using var second = await DataModel.LockForTransaction();
+        first.Dispose();
+        await using var transaction = await DbContext.Database.BeginTransactionAsync(TestContext.Current.CancellationToken);
+
+        await WriteThreeTimes().WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+    }
 }

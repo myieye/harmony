@@ -46,9 +46,9 @@ internal class CrdtRepositoryFactory(IServiceProvider serviceProvider, ICrdtDbCo
 
 internal class CrdtRepository : IDisposable, IAsyncDisposable
 {
-    private static readonly ConcurrentDictionary<string, AsyncLock> Locks = new();
+    private static readonly ConcurrentDictionary<string, DatabaseLock> Locks = new();
 
-    private readonly AsyncLock _lock;
+    private readonly DatabaseLock _lock;
     private readonly ICrdtDbContext _dbContext;
     private readonly IOptions<HarmonyConfig> _crdtConfig;
     private readonly ILogger<CrdtRepository> _logger;
@@ -65,7 +65,7 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
         _logger = logger;
         _fastProjection = fastProjection;
         _interceptors = interceptors as IProjectedEntityInterceptor[] ?? interceptors.ToArray();
-        _lock = Locks.GetOrAdd(DatabaseIdentifier, _ => new AsyncLock());
+        _lock = Locks.GetOrAdd(DatabaseIdentifier, _ => new DatabaseLock());
     }
 
     /// <summary>
@@ -94,13 +94,40 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
     /// <param name="Commits">empty means there is nothing to replay, whatever <paramref name="ResumeFrom"/> says</param>
     internal readonly record struct ReplayWindow(CheckpointCommit? ResumeFrom, SortedSet<Commit> Commits);
 
-    /// <remarks>
-    /// Does nothing in a transaction that the app opened, because the app has the lock then, see <see cref="DataModel.LockForTransaction"/>.
-    /// </remarks>
+    /// <summary>
+    /// Doesn't wait in the app's transaction while the app holds the lock for it, see <see cref="LockForTransaction"/>.
+    /// </summary>
     public AwaitableDisposable<IDisposable> Lock()
     {
-        if (IsInTransaction) return new(Task.FromResult<IDisposable>(new HeldByApp()));
-        return _lock.LockAsync();
+        if (_lock.IsHeldForTransaction && IsInTransaction) return new(Task.FromResult<IDisposable>(new HeldByApp()));
+        return _lock.Lock.LockAsync();
+    }
+
+    /// <inheritdoc cref="DataModel.LockForTransaction"/>
+    public async Task<IDisposable> LockForTransaction()
+    {
+        var locked = await _lock.Lock.LockAsync();
+        _lock.IsHeldForTransaction = true;
+        return new LockedByApp(_lock, locked);
+    }
+
+    private sealed class DatabaseLock
+    {
+        public readonly AsyncLock Lock = new();
+        public volatile bool IsHeldForTransaction;
+    }
+
+    private sealed class LockedByApp(DatabaseLock databaseLock, IDisposable locked) : IDisposable
+    {
+        private IDisposable? _locked = locked;
+
+        public void Dispose()
+        {
+            //a second dispose must not end the next holder's
+            if (Interlocked.Exchange(ref _locked, null) is not { } held) return;
+            databaseLock.IsHeldForTransaction = false;
+            held.Dispose();
+        }
     }
 
     private sealed class HeldByApp : IDisposable
