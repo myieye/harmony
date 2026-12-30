@@ -104,28 +104,42 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
     }
 
     /// <inheritdoc cref="DataModel.LockForTransaction"/>
-    public async Task<IDisposable> LockForTransaction()
+    public Task<IDisposable> LockForTransaction()
     {
-        var locked = await _lock.Lock.LockAsync();
-        _lock.IsHeldForTransaction = true;
-        return new LockedByApp(_lock, locked);
+        if (_lock.HeldByCaller.Value is { IsReleased: false })
+            throw new InvalidOperationException("The app already has the lock, waiting for it again would never end");
+        var held = new LockedByApp(_lock);
+        //only a method that isn't async can set this for its caller
+        _lock.HeldByCaller.Value = held;
+        return held.Take();
     }
 
     private sealed class DatabaseLock
     {
         public readonly AsyncLock Lock = new();
         public volatile bool IsHeldForTransaction;
+        public readonly AsyncLocal<LockedByApp?> HeldByCaller = new();
     }
 
-    private sealed class LockedByApp(DatabaseLock databaseLock, IDisposable locked) : IDisposable
+    private sealed class LockedByApp(DatabaseLock databaseLock) : IDisposable
     {
-        private IDisposable? _locked = locked;
+        private IDisposable? _locked;
+
+        public volatile bool IsReleased;
+
+        public async Task<IDisposable> Take()
+        {
+            _locked = await databaseLock.Lock.LockAsync();
+            databaseLock.IsHeldForTransaction = true;
+            return this;
+        }
 
         public void Dispose()
         {
             //a second dispose must not end the next holder's
             if (Interlocked.Exchange(ref _locked, null) is not { } held) return;
             databaseLock.IsHeldForTransaction = false;
+            IsReleased = true;
             held.Dispose();
         }
     }

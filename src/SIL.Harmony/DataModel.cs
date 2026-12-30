@@ -50,11 +50,14 @@ public class DataModel : ISyncable, IAsyncDisposable
     /// commits, and then releases the lock. Other writes and syncs wait meanwhile.
     /// When one of the calls throws, the app must roll back: what the call wrote before that is still in the transaction.
     /// Until the commit, use those contexts for nothing else: other writes would become part of the transaction, and a sync would throw.
+    /// Taking the lock again before it is released throws, also in what the app calls or starts meanwhile. A write before the transaction
+    /// is open waits forever.
     /// </summary>
-    public async Task<IDisposable> LockForTransaction()
+    public Task<IDisposable> LockForTransaction()
     {
-        await using var repo = await _crdtRepositoryFactory.CreateRepository();
-        return await repo.LockForTransaction();
+        //not async, because the caller has to see that it has the lock, see CrdtRepository.LockForTransaction
+        using var repo = _crdtRepositoryFactory.CreateRepositorySync();
+        return repo.LockForTransaction();
     }
 
     /// <summary>

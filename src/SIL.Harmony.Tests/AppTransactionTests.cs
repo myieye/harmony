@@ -106,6 +106,40 @@ public class AppTransactionTests() : DataModelTestBase(saveToDisk: true)
     }
 
     [Fact]
+    public async Task ANestedLock_ThrowsInsteadOfWaitingForever()
+    {
+        await using var otherWindow = _services.CreateAsyncScope();
+        var otherModel = otherWindow.ServiceProvider.GetRequiredService<DataModel>();
+        var nested = async () =>
+        {
+            using var _ = await otherModel.LockForTransaction().WaitAsync(TimeSpan.FromSeconds(5));
+        };
+        using (await DataModel.LockForTransaction())
+        {
+            await nested.Should().ThrowAsync<InvalidOperationException>();
+            await using var transaction = await DbContext.Database.BeginTransactionAsync(TestContext.Current.CancellationToken);
+
+            await nested.Should().ThrowAsync<InvalidOperationException>();
+            await WriteThreeTimes();
+            await transaction.CommitAsync(TestContext.Current.CancellationToken);
+        }
+        (await DataModel.GetLatest<Word>(_thirdId))!.Text.Should().Be("three");
+        await nested.Should().NotThrowAsync("it was released");
+    }
+
+    [Fact]
+    public async Task SeveralCallersAtOnce_TakeTurns()
+    {
+        async Task Write()
+        {
+            using var _ = await DataModel.LockForTransaction();
+            await Task.Yield();
+        }
+
+        await Task.WhenAll(Write(), Write(), Write()).WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
     public async Task ATransactionWithoutTheLock_StillWaitsForOtherWrites()
     {
         await using var other = CreateRepository();
