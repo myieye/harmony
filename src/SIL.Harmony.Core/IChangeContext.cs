@@ -19,7 +19,8 @@ public interface IChangeContext
     /// Only the objects of these types, in the same order. Prefer it to filtering what the other one returns when they are few:
     /// that one goes through every snapshot, this one only through those of these types.
     /// </summary>
-    IAsyncEnumerable<object> GetObjectsReferencing(Guid entityId, IReadOnlyCollection<string> jsonTypeNames, bool includeDeleted = false);
+    IAsyncEnumerable<object> GetObjectsReferencing(Guid entityId, IReadOnlyCollection<string> jsonTypeNames, bool includeDeleted = false) =>
+        GetObjectsReferencing(entityId, includeDeleted).Where(o => jsonTypeNames.Contains((o as IObjectBase ?? Adapt(o)).GetObjectTypeName()));
     /// <summary>The objects that return this key from <see cref="IObjectBase.GetLookupKeys"/>, ordered by id</summary>
     IAsyncEnumerable<object> GetObjectsWithKey(string key, bool includeDeleted = false) => GetObjectsReferencing(LookupKey.ToId(key), includeDeleted);
     /// <inheritdoc cref="GetObjectsReferencing(Guid, IReadOnlyCollection{string}, bool)"/>

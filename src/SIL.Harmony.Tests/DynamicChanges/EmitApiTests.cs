@@ -1,4 +1,5 @@
 using SIL.Harmony.Changes;
+using SIL.Harmony.Core;
 using SIL.Harmony.Db;
 using SIL.Harmony.Sample.Changes;
 using SIL.Harmony.Sample.Models;
@@ -19,9 +20,7 @@ public class EmitApiTests
         }
 
         public IAsyncEnumerable<object> GetObjectsReferencing(Guid entityId, bool includeDeleted = false) =>
-            throw new NotSupportedException();
-        public IAsyncEnumerable<object> GetObjectsReferencing(Guid entityId, IReadOnlyCollection<string> jsonTypeNames, bool includeDeleted = false) =>
-            throw new NotSupportedException();
+            words.Where(w => w.AntonymId == entityId).ToAsyncEnumerable();
 
         public IAsyncEnumerable<T> GetObjectsOfType<T>(string jsonTypeName, bool includeDeleted = false) where T : class =>
             throw new NotSupportedException();
@@ -51,6 +50,18 @@ public class EmitApiTests
         var emitted = context.Emitted.Should().ContainSingle().Which.Should().BeOfType<AddWordImageChange>().Subject;
         emitted.EntityId.Should().Be(to.Id);
         emitted.ImageId.Should().Be(imageId);
+    }
+
+    /// <summary>a context that was written before types could be named still compiles, and finds the same</summary>
+    [Fact]
+    public async Task ATestDoubleNeedNotKnowThatTypesCanBeNamed()
+    {
+        var word = Guid.NewGuid();
+        var antonym = new Word { Id = Guid.NewGuid(), Text = "antonym", AntonymId = word };
+        IChangeContext context = new FakeContext(Commit, antonym);
+
+        (await context.GetObjectsReferencing(word, [nameof(Word), nameof(Tag)]).ToArrayAsync(TestContext.Current.CancellationToken)).Should().Equal(antonym);
+        (await context.GetObjectsReferencing(word, [nameof(Tag)]).ToArrayAsync(TestContext.Current.CancellationToken)).Should().BeEmpty();
     }
 
     [Fact]

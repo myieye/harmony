@@ -44,7 +44,71 @@ public class DynamicReplayTests
             });
     }
 
-    private static DataModelTestBase Client(int changesBetweenCheckpoints = 100, bool withReactions = true) => new(configure: services =>
+    /// <summary>
+    /// Asks after every change what references the object, by naming types and by going through every snapshot. It emits
+    /// nothing, so the history stays the same.
+    /// </summary>
+    private sealed class LookupControl
+    {
+        private static readonly string[][] TypeNames =
+            [[nameof(Word)], [nameof(Definition)], [nameof(Word), nameof(Example)], [nameof(Example), nameof(Definition), nameof(Word)], []];
+        public int Found, FoundDeleted, LeftOut;
+
+        public void Register(HarmonyConfig config) => config.Reactions
+            .On<Word>("control-word", order: 900, (_, after, context) => Compare(after.Id, context))
+            .On<Definition>("control-definition", order: 900, async (_, after, context) =>
+            {
+                await Compare(after.Id, context);
+                await Compare(after.WordId, context);
+            });
+
+        private async ValueTask Compare(Guid id, IChangeContext context)
+        {
+            foreach (var includeDeleted in new[] { false, true })
+            {
+                foreach (var typeNames in TypeNames)
+                {
+                    //named types first, so that they can't live on what the other lookup has loaded
+                    var named = await context.GetObjectsReferencing(id, typeNames, includeDeleted).Cast<IObjectBase>().ToArrayAsync();
+                    var all = await context.GetObjectsReferencing(id, includeDeleted).Cast<IObjectBase>().ToArrayAsync();
+                    named.Should().Equal(all.Where(o => typeNames.Contains(o.GetObjectTypeName())), (a, b) => ReferenceEquals(a, b));
+                    Found += named.Length;
+                    FoundDeleted += named.Count(o => o.DeletedAt is not null);
+                    LeftOut += all.Length - named.Length;
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public async Task NamingTypesFindsWhatGoingThroughEverySnapshotDoes()
+    {
+        var control = new LookupControl();
+        for (var seed = 101; seed <= 105; seed++)
+        {
+            var random = new Random(seed);
+            var (creates, edits) = RandomHistory(random);
+            await using var inOrder = Client();
+            await Sync(inOrder, [.. creates, .. edits]);
+
+            await using var controlled = Client(changesBetweenCheckpoints: 1 + seed % 7, control: control);
+            await Sync(controlled, creates);
+            random.Shuffle(edits);
+            foreach (var batch in edits.Chunk(random.Next(1, 6))) await Sync(controlled, batch);
+            await using (var repo = controlled.CreateRepository())
+            {
+                await using var transaction = await repo.BeginTransactionAsync();
+                await controlled.SnapshotReplay.RegenerateAll(repo, batchChanges: 1 + seed % 11);
+                await transaction.CommitAsync(TestContext.Current.CancellationToken);
+            }
+            (await State(controlled)).Should().Be(await State(inOrder), "seed {0}", seed);
+        }
+        control.Found.Should().BePositive();
+        control.FoundDeleted.Should().BePositive();
+        control.LeftOut.Should().BePositive();
+    }
+
+    private static DataModelTestBase Client(int changesBetweenCheckpoints = 100, bool withReactions = true, LookupControl? control = null) => new(configure: services =>
     {
         TestChanges.Register(services);
         services.Configure<HarmonyConfig>(config =>
@@ -53,6 +117,7 @@ public class DynamicReplayTests
             //a move of a note creates words, which a late commit can stop
             config.MissingEntityHandling = MissingEntityHandling.Skip;
             if (withReactions) WithReactions(config);
+            control?.Register(config);
         });
     });
 
