@@ -28,6 +28,21 @@ internal class ModelVersionService(
     {
         await using var repo = await crdtRepositoryFactory.CreateRepository();
         using var locked = await repo.Lock();
+        ModelVersionReconcileResult? result = null;
+        try
+        {
+            result = await ReconcileModelVersions(repo);
+            return result;
+        }
+        finally
+        {
+            //a rebuild that failed leaves as big a log as one that worked, and when the disk is full that is the last free space
+            if (result is null or { OldestInvalidatedCommit: not null }) await repo.TruncateWriteAheadLog();
+        }
+    }
+
+    private async Task<ModelVersionReconcileResult> ReconcileModelVersions(CrdtRepository repo)
+    {
         repo.ClearChangeTracker();
         await using var transaction = await repo.BeginTransactionAsync();
         //nothing stored means the snapshots were made before model versions, which is version 0
