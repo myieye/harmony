@@ -15,6 +15,7 @@ using SIL.Harmony.Sample.Changes;
 namespace SIL.Harmony.Tests;
 
 [Trait("Category", "Performance")]
+[Collection(MeasuredAloneCollection.Name)]
 public class DataModelPerformanceTests(ITestOutputHelper output)
 {
     [Fact(
