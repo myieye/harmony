@@ -254,6 +254,28 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
     }
 
     /// <summary>
+    /// A big transaction leaves a write ahead log of its own size behind, until the last connection to the file closes.
+    /// Best effort like <see cref="CompactDatabase"/>, but it takes no extra space and doesn't rewrite the file.
+    /// </summary>
+    public async Task TruncateWriteAheadLog()
+    {
+        if (_dbContext.Database.ProviderName != FastProjection.SqliteProviderName || IsInTransaction) return;
+        try
+        {
+            await _dbContext.Database.OpenConnectionAsync();
+            await TruncateWal();
+        }
+        catch (Exception e)
+        {
+            _logger.LogWarning(e, "Failed to truncate the write ahead log, the data is intact but the log takes up space until the next checkpoint");
+        }
+        finally
+        {
+            await _dbContext.Database.CloseConnectionAsync();
+        }
+    }
+
+    /// <summary>
     /// In WAL mode VACUUM writes the whole new file through the write ahead log, so the log is now about as big as
     /// the database. The automatic checkpoint after the commit copies it back but never shrinks the file, only a
     /// TRUNCATE checkpoint does. Nothing to do in any other journal mode
@@ -271,7 +293,7 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
         await using var reader = await command.ExecuteReaderAsync();
         if (await reader.ReadAsync() && reader.GetInt64(0) == 1)
         {
-            _logger.LogWarning("Could not truncate the write ahead log after compacting because another connection is reading, {LogPages} pages stay in it until the next checkpoint", reader.GetInt64(1));
+            _logger.LogWarning("Could not truncate the write ahead log because another connection is reading, {LogPages} pages stay in it until the next checkpoint", reader.GetInt64(1));
         }
     }
 
